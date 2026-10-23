@@ -39,6 +39,40 @@ void initHw(void)
 {
     // Setup LEDs and pushbuttons
 
+    // Enable ports
+    enablePort(PORTA);
+    enablePort(PORTB);
+    enablePort(PORTC);
+    enablePort(PORTD);
+    enablePort(PORTE);
+    enablePort(PORTF);
+
+    // Set up PBs as inputs
+    selectPinDigitalInput(PORTA, 2);
+    selectPinDigitalInput(PORTA, 6);
+    selectPinDigitalInput(PORTA, 7);
+    selectPinDigitalInput(PORTB, 3);
+    selectPinDigitalInput(PORTD, 2);
+    selectPinDigitalInput(PORTD, 6);
+    selectPinDigitalInput(PORTE, 3);
+
+    // Set up pullup resistors for PBs
+    enablePinPullup(PORTA, 2); // PB2
+    enablePinPullup(PORTA, 6); // PB6
+    enablePinPullup(PORTA, 7); // PB0
+    enablePinPullup(PORTB, 3); // PB3
+    enablePinPullup(PORTD, 2); // PB6
+    enablePinPullup(PORTD, 6); // PB4
+    enablePinPullup(PORTE, 3); // PB1
+
+    // Set up LEDs
+    selectPinPushPullOutput(PORTC, 4); // Green Led
+    selectPinPushPullOutput(PORTC, 5); // Red Led
+    selectPinPushPullOutput(PORTC, 6); // Orange Led
+    selectPinPushPullOutput(PORTC, 7); // Yellow Led
+    selectPinPushPullOutput(PORTF, 1); // Red Led (on board)
+    selectPinPushPullOutput(PORTF, 2); // Blue Led (on board)
+
     // Power-up flash
     setPinValue(GREEN_LED, 1);
     waitMicrosecond(250000);
