@@ -57,11 +57,11 @@ void initHw(void)
     selectPinDigitalInput(PORTE, 3);
 
     // Set up pullup resistors for PBs
-    enablePinPullup(PORTA, 2); // PB2
+    enablePinPullup(PORTA, 2); // PB5
     enablePinPullup(PORTA, 6); // PB6
     enablePinPullup(PORTA, 7); // PB0
     enablePinPullup(PORTB, 3); // PB3
-    enablePinPullup(PORTD, 2); // PB6
+    enablePinPullup(PORTD, 2); // PB2
     enablePinPullup(PORTD, 6); // PB4
     enablePinPullup(PORTE, 3); // PB1
 
@@ -83,7 +83,18 @@ void initHw(void)
 // REQUIRED: add code to return a value from 0-127 indicating which of 7 PBs are pressed
 uint8_t readPbs(void)
 {
-    return 0;
+    // No button pressed by default
+    uint8_t whosPressed = 0;
+
+    // Each button corresponds with a bit (n bit = n button)
+    if (!(getPinValue(PORTA, 7))) whosPressed |= 0x01; // 0000 0001
+    if (!(getPinValue(PORTE, 3))) whosPressed |= 0x02; // 0000 0010
+    if (!(getPinValue(PORTD, 2))) whosPressed |= 0x04; // 0000 0100
+    if (!(getPinValue(PORTB, 3))) whosPressed |= 0x08; // 0000 1000
+    if (!(getPinValue(PORTD, 6))) whosPressed |= 0x10; // 0001 0000
+    if (!(getPinValue(PORTA, 2))) whosPressed |= 0x20; // 0010 0000
+    if (!(getPinValue(PORTA, 6))) whosPressed |= 0x40; // 0100 0000
+    return whosPressed;
 }
 
 // one task must be ready at all times or the scheduler will fail
