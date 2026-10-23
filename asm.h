@@ -1,0 +1,25 @@
+/*
+ * asm.h
+ *
+ *  Created on: Sep 24, 2026
+ *      Author: amv54
+ */
+
+#ifndef ASM_H_
+#define ASM_H_
+
+#include <stdint.h>
+
+// Stack Pointer Access
+uint32_t getPsp(void);
+uint32_t getMsp(void);
+void setPsp(uint32_t address);
+
+// CONTROL reg
+void setAsp(void); // this thread mode uses PSP
+void setTmpl(void); // this thread mode is unprivileged
+
+// Barrier required by ARM after changing MPU Settings
+void mpuBarrier(void);
+
+#endif /* ASM_H_ */
