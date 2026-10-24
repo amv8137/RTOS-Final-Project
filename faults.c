@@ -71,7 +71,7 @@ void initFaultHandlers(void)
 // DONE: If these were written in assembly
 //           add a faults.s file, ADDED asm.s, asm.h
 
-// REQUIRED: code this function
+// DONE: code this function
 void mpuFaultIsr(void)
 {
     char str[11];
@@ -103,7 +103,7 @@ void mpuFaultIsr(void)
     NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
 }
 
-// REQUIRED: code this function
+// Done: code this function
 void hardFaultIsr(void)
 {
     char str[11];
@@ -124,7 +124,7 @@ void hardFaultIsr(void)
     while(1);
 }
 
-// REQUIRED: code this function
+// Done: code this function
 void busFaultIsr(void)
 {
     char str[11];
@@ -137,7 +137,7 @@ void busFaultIsr(void)
     while(1);
 }
 
-// REQUIRED: code this function
+// Done: code this function
 void usageFaultIsr(void)
 {
     char str[11];
