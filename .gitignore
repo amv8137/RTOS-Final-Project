@@ -50,3 +50,7 @@ modules.order
 Module.symvers
 Mkfile.old
 dkms.conf
+
+# Ignore Debug
+Debug/
+.settings/org.eclipse.core.resources.prefs

@@ -16,7 +16,9 @@
 #include "tm4c123gh6pm.h"
 #include "shell.h"
 
-// REQUIRED: Add header files here for your strings functions, ...
+// DONE: Add header files here for your strings functions, ...
+#include "stringlite.h"
+#include "terminal.h"
 
 //-----------------------------------------------------------------------------
 // Subroutines

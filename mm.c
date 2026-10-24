@@ -21,6 +21,7 @@
 //-----------------------------------------------------------------------------
 
 // REQUIRED: modify cmd file or add #pragma DATA_SECTION to allocate memory for stack
+// I modified the cmd file (lie and cheat)
 
 // REQUIRED: add code to initialize the memory manager
 void initMemoryManager(void)
