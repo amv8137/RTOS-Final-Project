@@ -21,6 +21,8 @@
 // RTOS Defines and Kernel Variables
 //-----------------------------------------------------------------------------
 
+// Block size
+#define BLOCK_SIZE 1024
 // mutex
 typedef struct _mutex
 {
@@ -137,16 +139,17 @@ void startRtos(void)
 }
 
 // REQUIRED:
-// add task if room in task list
-// store the thread name
-// allocate stack space and store top of stack in sp
-// pre-load the stack so make it appear that the task has run before (including xPSR)
+// add task if room in task list (Done)
+// store the thread name (Done)
+// allocate stack space and store top of stack in sp (Done)
+// pre-load the stack so make it appear that the task has run before (including xPSR) (Done)
 // set the srd bits based on the memory allocation
 bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackBytes)
 {
     bool ok = false;
     uint8_t i = 0;
     bool found = false;
+
     if (taskCount < MAX_TASKS)
     {
         // make sure fn not already in list (prevent reentrancy)
@@ -156,21 +159,59 @@ bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackByt
         }
         if (!found)
         {
-            // find first available tcb record
-            i = 0;
-            while (tcb[i].state != STATE_INVALID) {i++;}
-            tcb[i].state = STATE_READY;
-            tcb[i].stackSize = stackBytes;
-            tcb[i].pid = fn;
-            tcb[i].sp = 0; // need to add stack bites above it
-            tcb[i].priority = priority; // record base priority, and current if we use pi
-            tcb[i].srd = 0; // will not be the case, will adjust with srd functions
+            // Attempt to allocate space for task
+            void *bottomOfStack = malloc_from_heap(stackBytes);
 
-            // increment task count
-            taskCount++;
-            ok = true;
+            // Could we malloc?
+            if (bottomOfStack != 0)
+            {
+                // find first available tcb record
+                i = 0;
+                while (tcb[i].state != STATE_INVALID) {i++;}
+                tcb[i].state = STATE_READY;
+                tcb[i].stackSize = stackBytes;
+                tcb[i].pid = fn;
+                tcb[i].priority = priority; // record base priority, and current if we use pi
+                tcb[i].srd = 0; // will not be the case, will adjust with srd functions
+
+                // Fill in thread name
+                uint8_t n = 0;
+                while(name[n] != '\0' && n < 15)
+                {
+                    tcb[i].name[n] = name[n];
+                    n++;
+                }
+                tcb[i].name[n] = '\0';
+
+                // Recording current priority for pi(inheritance)
+                tcb[i].currentPriority = priority;
+
+                // Calculate top of stack by adding rounded blocks in bytes to stackBase then cast to a pointer
+                // for pointer math
+                uint32_t *topOfStack = (uint32_t *)((uint32_t)bottomOfStack + (((stackBytes + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE));
+
+                // Preload the 16 registers, order matters xPSR, PC, LR, R12, R3-0, R11-4
+                topOfStack--;
+                *topOfStack = 0x01000000; // xPSR, thumb bit enabled
+                topOfStack--;
+                *topOfStack = (uint32_t)fn; // PC, cast function address as a uint32 to store address in PC
+
+                // LR and R12 - R0, these are don't cares
+                uint8_t j;
+                for(j = 0; j < 14; j++)
+                {
+                    topOfStack--;
+                    *topOfStack = 0x0;
+                }
+                tcb[i].sp = (void *) topOfStack; // Save current sp after preload
+
+                // increment task count
+                taskCount++;
+                ok = true;
+            }
         }
     }
+
     return ok;
 }
 
