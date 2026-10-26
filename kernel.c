@@ -16,6 +16,7 @@
 #include "tm4c123gh6pm.h"
 #include "mm.h"
 #include "kernel.h"
+#include "faults.h"
 
 //-----------------------------------------------------------------------------
 // RTOS Defines and Kernel Variables
@@ -136,6 +137,9 @@ uint8_t rtosScheduler(void)
 // said in class that we need void initFaultHandlers(void); here
 void startRtos(void)
 {
+    initFaultHandlers();
+    rtosScheduler();
+
 }
 
 // REQUIRED:
@@ -143,7 +147,7 @@ void startRtos(void)
 // store the thread name (Done)
 // allocate stack space and store top of stack in sp (Done)
 // pre-load the stack so make it appear that the task has run before (including xPSR) (Done)
-// set the srd bits based on the memory allocation
+// set the srd bits based on the memory allocation (Done)
 bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackBytes)
 {
     bool ok = false;
@@ -204,6 +208,9 @@ bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackByt
                     *topOfStack = 0x0;
                 }
                 tcb[i].sp = (void *) topOfStack; // Save current sp after preload
+
+                // Set SRD bits based on Allocated space
+                addSramAccessWindow(&tcb[i].srd, bottomOfStack, stackBytes);
 
                 // increment task count
                 taskCount++;

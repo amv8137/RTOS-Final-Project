@@ -20,4 +20,8 @@ void free_to_heap(void *address_from_malloc);
 void initMemoryManager(void);
 void initMpu(void);
 
+// Added subroutines from Mini
+uint64_t createNoSramAccessMask(void);
+void addSramAccessWindow(uint64_t *srdBitMask, uint32_t *baseAdd, uint32_t size_in_bytes);
+
 #endif
