@@ -188,6 +188,7 @@ void free_to_heap(void *address_from_malloc)
     }
 }
 
+// Done: add your custom MPU functions here (eg to return the srd bits)
 // Returns the values of the srdBits to allow no access to SRAM
 uint64_t createNoSramAccessMask(void)
 {
@@ -217,8 +218,6 @@ void addSramAccessWindow(uint64_t *srdBitMask, uint32_t *baseAdd, uint32_t size_
     }
 
 }
-
-// REQUIRED: add your custom MPU functions here (eg to return the srd bits)
 
 // REQUIRED: initialize MPU here
 void initMpu(void)

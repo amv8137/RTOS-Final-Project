@@ -11,6 +11,7 @@
 	.def setAsp
 	.def setTmpl
 	.def mpuBarrier
+	.def loadTask
 
 ; uint32_t getPsp(void)
 getPsp:
@@ -49,5 +50,13 @@ mpuBarrier:
 	DSB
 	ISB
 	BX	LR
+
+; void loadReg(uint32_t address), set address for R0, set the tmpl bit and branch to R0, which will set the PC to fn add
+loadTask
+	MRS R1, CONTROL
+	ORR R1, R1, #1
+	MSR CONTROL, R1
+	ISB
+	BX R0
 
 	.end

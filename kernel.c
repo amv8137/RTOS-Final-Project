@@ -17,6 +17,7 @@
 #include "mm.h"
 #include "kernel.h"
 #include "faults.h"
+#include "asm.h"
 
 //-----------------------------------------------------------------------------
 // RTOS Defines and Kernel Variables
@@ -137,9 +138,13 @@ uint8_t rtosScheduler(void)
 // said in class that we need void initFaultHandlers(void); here
 void startRtos(void)
 {
-    initFaultHandlers();
-    rtosScheduler();
+    initFaultHandlers(); // Enable faults
+    taskCurrent = rtosScheduler();
+    // TO DO: set up srd bits with MPU implementation (apply sram access) here
 
+    setPsp((uint32_t)tcb[taskCurrent].sp); // Set psp based on current tasks stack pointer
+    setAsp();
+    loadTask((uint32_t)tcb[taskCurrent].pid); // Load function address into R0 and branch to it
 }
 
 // REQUIRED:
@@ -180,7 +185,7 @@ bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackByt
 
                 // Fill in thread name
                 uint8_t n = 0;
-                while(name[n] != '\0' && n < 15)
+                while(name[n] != '\0' && n < 15) // 15 characters + '\0'
                 {
                     tcb[i].name[n] = name[n];
                     n++;

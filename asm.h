@@ -22,4 +22,7 @@ void setTmpl(void); // this thread mode is unprivileged
 // Barrier required by ARM after changing MPU Settings
 void mpuBarrier(void);
 
+// Tasks
+void loadTask(uint32_t address);
+
 #endif /* ASM_H_ */

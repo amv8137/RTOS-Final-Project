@@ -21,12 +21,12 @@
 #include "tasks.h"
 #include "mm.h"
 
-// REQUIRED: Change ports as needed below for your LEDs
+// Done: Change ports as needed below for your LEDs
 #define BLUE_LED   PORTF,2 // on-board blue LED
-#define RED_LED    PORTF,7 // off-board red LED
-#define ORANGE_LED PORTF,7 // off-board orange LED
-#define YELLOW_LED PORTF,7 // off-board yellow LED
-#define GREEN_LED  PORTF,7 // off-board green LED
+#define RED_LED    PORTC,5 // off-board red LED
+#define ORANGE_LED PORTC,6 // off-board orange LED
+#define YELLOW_LED PORTC,7 // off-board yellow LED
+#define GREEN_LED  PORTC,4 // off-board green LED
 
 //-----------------------------------------------------------------------------
 // Subroutines
@@ -66,12 +66,12 @@ void initHw(void)
     enablePinPullup(PORTE, 3); // PB1
 
     // Set up LEDs
-    selectPinPushPullOutput(PORTC, 4); // Green Led
-    selectPinPushPullOutput(PORTC, 5); // Red Led
-    selectPinPushPullOutput(PORTC, 6); // Orange Led
-    selectPinPushPullOutput(PORTC, 7); // Yellow Led
+    selectPinPushPullOutput(GREEN_LED); // Green Led
+    selectPinPushPullOutput(RED_LED); // Red Led
+    selectPinPushPullOutput(ORANGE_LED); // Orange Led
+    selectPinPushPullOutput(YELLOW_LED); // Yellow Led
     selectPinPushPullOutput(PORTF, 1); // Red Led (on board)
-    selectPinPushPullOutput(PORTF, 2); // Blue Led (on board)
+    selectPinPushPullOutput(BLUE_LED); // Blue Led (on board)
 
     // Power-up flash
     setPinValue(GREEN_LED, 1);
