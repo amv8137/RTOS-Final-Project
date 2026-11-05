@@ -13,6 +13,7 @@
 	.def mpuBarrier
 	.def loadTask
 	.def svcCall
+	.def swPush
 
 ; uint32_t getPsp(void)
 getPsp:
@@ -62,7 +63,28 @@ loadTask
 
 	; void svcCall(void), called from yield, doorway context switching
 svcCall:
-	SVC #0; ; Number does not matter right now
-	BX LR;
+	SVC #0 ; Number does not matter right now
+	BX LR
+
+	; uint32_t swPush(void), store R4-11 to top of psp stack of current task
+swPush:
+	MRS R0, PSP ; We need to get the current psp address
+	SUB R0, R0, #4 ; Go down the stack 4 bytes ( Registers are 4 bytes ea)
+	STR R4, [R0] ; Store R4 at current address, repeat until all 8 regsiters are saved
+	SUB R0, R0, #4
+	STR R5, [R0]
+	SUB R0, R0, #4
+	STR R6, [R0]
+	SUB R0, R0, #4
+	STR R7, [R0]
+	SUB R0, R0, #4
+	STR R8, [R0]
+	SUB R0, R0, #4
+	STR R9, [R0]
+	SUB R0, R0, #4
+	STR R10, [R0]
+	SUB R0, R0, #4
+	STR R11, [R0]
+	BX LR
 
 	.end

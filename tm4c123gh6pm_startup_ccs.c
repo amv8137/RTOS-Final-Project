@@ -31,7 +31,7 @@
 //*****************************************************************************
 void ResetISR(void);
 static void NmiSR(void);
-static void FaultISR(void);
+// static void FaultISR(void);
 static void IntDefaultHandler(void);
 
 //*****************************************************************************
@@ -276,16 +276,16 @@ NmiSR(void)
 // for examination by a debugger.
 //
 //*****************************************************************************
-static void
-FaultISR(void)
-{
-    //
-    // Enter an infinite loop.
-    //
-    while(1)
-    {
-    }
-}
+//static void
+//FaultISR(void)
+//{
+//    //
+//    // Enter an infinite loop.
+//    //
+//    while(1)
+//    {
+//    }
+//}
 
 //*****************************************************************************
 //
