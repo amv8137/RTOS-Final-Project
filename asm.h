@@ -29,5 +29,6 @@ void loadTask(uint32_t address);
 void svcCall(void);
 
 // pendSv assembly functions
-void *swPush(void); // Push R4-R11
+void *swPush(void); // Push R4-R11 (store)
+void swPop(void *); // Pop R4-R11 (restore)
 #endif /* ASM_H_ */

@@ -14,6 +14,7 @@
 	.def loadTask
 	.def svcCall
 	.def swPush
+	.def swPop
 
 ; uint32_t getPsp(void)
 getPsp:
@@ -54,7 +55,7 @@ mpuBarrier:
 	BX	LR
 
 ; void loadReg(uint32_t address), set address for R0, set the tmpl bit and branch to R0, which will set the PC to fn add
-loadTask
+loadTask:
 	MRS R1, CONTROL
 	ORR R1, R1, #1
 	MSR CONTROL, R1
@@ -85,6 +86,27 @@ swPush:
 	STR R10, [R0]
 	SUB R0, R0, #4
 	STR R11, [R0]
+	BX LR
+
+	; void swPop(void *), pop R11-R4 from top of stack restoring the PSP
+swPop:
+	LDR R11, [R0] ; Pop the register
+	ADD R0, R0, #4 ; We popped, move up
+	LDR R10, [R0]
+	ADD R0, R0, #4
+	LDR R9, [R0]
+	ADD R0, R0, #4
+	LDR R8, [R0]
+	ADD R0, R0, #4
+	LDR R7, [R0]
+	ADD R0, R0, #4
+	LDR R6, [R0]
+	ADD R0, R0, #4
+	LDR R5, [R0]
+	ADD R0, R0, #4
+	LDR R4, [R0]
+	ADD R0, R0, #4
+	MSR PSP, R0 ; Set psp
 	BX LR
 
 	.end

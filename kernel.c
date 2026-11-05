@@ -289,7 +289,11 @@ void pendSvIsr(void)
     // the address will be decremented by 32 bytes(8 registers x 4 bytes) from the assembly function
     tcb[taskCurrent].sp = swPush();
 
+    // Call the Scheduler
+    taskCurrent = rtosScheduler();
 
+    // Restore PSP
+    swPop(tcb[taskCurrent].sp);
 }
 
 // DONE: modify this function to add support for the service call
