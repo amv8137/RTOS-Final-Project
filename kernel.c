@@ -286,8 +286,8 @@ void systickIsr(void)
 void pendSvIsr(void)
 {
     // Hardware will store exception frame, we need to push R4-R11, and store psp into the tcb
-    // the address will be decremented by 32 bytes(8 registers x 4 bytes)
-    tcb[currentTask].sp = swPush;
+    // the address will be decremented by 32 bytes(8 registers x 4 bytes) from the assembly function
+    tcb[taskCurrent].sp = swPush();
 
 
 }

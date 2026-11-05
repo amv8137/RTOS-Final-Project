@@ -66,7 +66,7 @@ svcCall:
 	SVC #0 ; Number does not matter right now
 	BX LR
 
-	; uint32_t swPush(void), store R4-11 to top of psp stack of current task
+	; void *swPush(void), store R4-11 to top of psp stack of current task
 swPush:
 	MRS R0, PSP ; We need to get the current psp address
 	SUB R0, R0, #4 ; Go down the stack 4 bytes ( Registers are 4 bytes ea)
