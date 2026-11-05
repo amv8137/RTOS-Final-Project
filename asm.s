@@ -12,6 +12,7 @@
 	.def setTmpl
 	.def mpuBarrier
 	.def loadTask
+	.def svcCall
 
 ; uint32_t getPsp(void)
 getPsp:
@@ -58,5 +59,10 @@ loadTask
 	MSR CONTROL, R1
 	ISB
 	BX R0
+
+	; void svcCall(void), called from yield, doorway context switching
+svcCall:
+	SVC #0; ; Number does not matter right now
+	BX LR;
 
 	.end

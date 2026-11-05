@@ -247,6 +247,7 @@ void setThreadPriority(_fn fn, uint8_t priority)
 // REQUIRED: modify this function to yield execution back to scheduler using pendsv
 void yield(void)
 {
+    svcCall();
 }
 
 // REQUIRED: modify this function to support 1ms system timer
@@ -286,9 +287,11 @@ void pendSvIsr(void)
 {
 }
 
-// REQUIRED: modify this function to add support for the service call
+// DONE: modify this function to add support for the service call
 // REQUIRED: in preemptive code, add code to handle synchronization primitives
 void svCallIsr(void)
 {
+    // PendSV pending, exception for context switching
+    NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
 }
 

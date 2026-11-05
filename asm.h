@@ -25,4 +25,7 @@ void mpuBarrier(void);
 // Tasks
 void loadTask(uint32_t address);
 
+// Service Call
+void svcCall(void);
+
 #endif /* ASM_H_ */
