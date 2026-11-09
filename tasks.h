@@ -28,7 +28,4 @@ void uncooperative(void);
 void errant(void);
 void important(void);
 
-// Step 8 test task switch
-void idle2(void);
-
 #endif

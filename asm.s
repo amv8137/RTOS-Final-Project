@@ -12,7 +12,8 @@
 	.def setTmpl
 	.def mpuBarrier
 	.def loadTask
-	.def svcCall
+	.def yieldSvcCall
+	.def sleepSvcCall
 	.def swPush
 	.def swPop
 
@@ -62,9 +63,14 @@ loadTask:
 	ISB
 	BX R0
 
-	; void svcCall(void), called from yield, doorway context switching
-svcCall:
-	SVC #0 ; Number does not matter right now
+	; void yieldSvcCall(void), called from yield, doorway context switching
+yieldSvcCall:
+	SVC #0
+	BX LR
+
+	; void sleepSvcCall(uint32_t tick), called from sleep, we need to pass a time
+sleepSvcCall:
+	SVC #1
 	BX LR
 
 	; void *swPush(void), store R4-11 to top of psp stack of current task

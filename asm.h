@@ -25,8 +25,9 @@ void mpuBarrier(void);
 // Tasks
 void loadTask(uint32_t address);
 
-// Service Call
-void svcCall(void);
+// Service Calls
+void yieldSvcCall(void);
+void sleepSvcCall(uint32_t tick);
 
 // pendSv assembly functions
 void *swPush(void); // Push R4-R11 (store)

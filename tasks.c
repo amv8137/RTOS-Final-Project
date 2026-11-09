@@ -249,15 +249,3 @@ void important(void)
         unlock(resource);
     }
 }
-
-// STEP 8 Test
-void idle2(void)
-{
-    while(true)
-    {
-        setPinValue(YELLOW_LED, 1);
-        waitMicrosecond(1000);
-        setPinValue(YELLOW_LED, 0);
-        yield();
-    }
-}

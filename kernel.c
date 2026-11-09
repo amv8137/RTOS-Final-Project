@@ -25,6 +25,9 @@
 
 // Block size
 #define BLOCK_SIZE 1024
+
+// Cycles for Systick 1ms requirement
+#define CYCLES 40000
 // mutex
 typedef struct _mutex
 {
@@ -102,7 +105,7 @@ bool initSemaphore(uint8_t semaphore, uint8_t count)
     return ok;
 }
 
-// REQUIRED: initialize systick for 1ms system timer
+// Done: initialize systick for 1ms system timer
 void initRtos(void)
 {
     uint8_t i;
@@ -114,6 +117,13 @@ void initRtos(void)
         tcb[i].state = STATE_INVALID;
         tcb[i].pid = 0;
     }
+
+    // Initialize systick (Pg. 123 + Embedded 1 lab 6)
+    NVIC_ST_RELOAD_R = (CYCLES - 1);
+    //Clear Current
+    NVIC_ST_CURRENT_R = 0x0;
+    // Set Control (Pg. 138)
+    NVIC_ST_CTRL_R |= NVIC_ST_CTRL_ENABLE | NVIC_ST_CTRL_INTEN | NVIC_ST_CTRL_CLK_SRC;
 }
 
 // REQUIRED: Implement prioritization to NUM_PRIORITIES
@@ -247,13 +257,14 @@ void setThreadPriority(_fn fn, uint8_t priority)
 // REQUIRED: modify this function to yield execution back to scheduler using pendsv
 void yield(void)
 {
-    svcCall();
+    yieldSvcCall(); // svc #0
 }
 
 // REQUIRED: modify this function to support 1ms system timer
 // execution yielded back to scheduler until time elapses using pendsv
 void sleep(uint32_t tick)
 {
+    sleepSvcCall(tick); // svc #1, pass ticks to be stored in R0 which can be retrieved later from the psp stack
 }
 
 // REQUIRED: modify this function to wait a semaphore using pendsv
@@ -280,6 +291,20 @@ void unlock(int8_t mutex)
 // REQUIRED: in preemptive code, add code to request task switch
 void systickIsr(void)
 {
+    // Traverse the tcb looking for delayed states
+    uint8_t i;
+
+    for(i = 0; i < MAX_TASKS; i++)
+    {
+        if((tcb[i].state == STATE_DELAYED) && (tcb[i].ticks > 0))
+        {
+            tcb[i].ticks = tcb[i].ticks - 1;
+            if (tcb[i].ticks == 0)
+            {
+                tcb[i].state = STATE_READY;
+            }
+        }
+    }
 }
 
 // REQUIRED: in coop and preemptive, modify this function to add support for task switching
@@ -298,11 +323,34 @@ void pendSvIsr(void)
     swPop(tcb[taskCurrent].sp);
 }
 
-// DONE: modify this function to add support for the service call
+// REQUIRED: modify this function to add support for the service call
 // REQUIRED: in preemptive code, add code to handle synchronization primitives
 void svCallIsr(void)
 {
-    // PendSV pending, exception for context switching
-    NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+    // Get PSP (treat as pointer)
+    uint32_t *currStack = (uint32_t *)getPsp();
+
+    // We need to grab the SVC #, we can find it by first locating the PC, the 6th index of currStack
+    uint32_t svcAdd = currStack[6] - 2; // Get the saved PC value, and go back by 2 bytes to find the SVC instruction
+    uint16_t svcNum = *(uint16_t *)svcAdd & 0xff; // Dereference svcAdd and get svc number from the last byte
+
+
+    // Case statement to distinguish which service call was requested
+    switch (svcNum)
+    {
+        case 0: // Yield
+            // PendSV pending, exception for context switching
+            NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+            break;
+        case 1: // Sleep
+            // Store ticks
+            tcb[taskCurrent].ticks = currStack[0]; // R0 contains ticks passed from svc call
+            tcb[taskCurrent].state = STATE_DELAYED; // Set state to delayed
+
+            // PendSV pending, exception for context switching
+            NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+            break;
+    }
+
 }
 
