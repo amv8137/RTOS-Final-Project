@@ -292,7 +292,9 @@ void pendSvIsr(void)
     // Call the Scheduler
     taskCurrent = rtosScheduler();
 
-    // Restore PSP
+    // TODO: RESTORE SRD BITS
+
+    // Restore PSP, and then pop registers
     swPop(tcb[taskCurrent].sp);
 }
 
