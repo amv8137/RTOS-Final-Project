@@ -256,13 +256,13 @@ void setThreadPriority(_fn fn, uint8_t priority)
 {
 }
 
-// REQUIRED: modify this function to yield execution back to scheduler using pendsv
+// DONE: modify this function to yield execution back to scheduler using pendsv
 void yield(void)
 {
     yieldSvcCall(); // svc #0
 }
 
-// REQUIRED: modify this function to support 1ms system timer
+// Done: modify this function to support 1ms system timer
 // execution yielded back to scheduler until time elapses using pendsv
 void sleep(uint32_t tick)
 {
@@ -279,7 +279,7 @@ void post(int8_t semaphore)
 {
 }
 
-// REQUIRED: modify this function to lock a mutex using pendsv
+// Done: modify this function to lock a mutex using pendsv
 void lock(int8_t mutex)
 {
     lockSvcCall(mutex); // svc #2, pass mutex value to R0
@@ -288,6 +288,7 @@ void lock(int8_t mutex)
 // REQUIRED: modify this function to unlock a mutex using pendsv
 void unlock(int8_t mutex)
 {
+    unlockSvcCall(mutex); // svc #3, pass mutex value to R0
 }
 
 // REQUIRED: modify this function to add support for the system timer
@@ -337,6 +338,10 @@ void svCallIsr(void)
     uint32_t svcAdd = currStack[6] - 2; // Get the saved PC value, and go back by 2 bytes to find the SVC instruction
     uint16_t svcNum = *(uint16_t *)svcAdd & 0xff; // Dereference svcAdd and get svc number from the last byte
 
+    // Stores which mutex we are trying to unlock
+    uint8_t unlockMe;
+    uint8_t i;
+
 
     // Case statement to distinguish which service call was requested
     switch (svcNum)
@@ -372,6 +377,36 @@ void svCallIsr(void)
 
                 // PendSV pending, exception for context switching
                 NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+            }
+            break;
+        case 3: // Unlock
+            // Grab mutex from Stack
+            unlockMe = currStack[0]; // R0 contains mutex
+
+            // Check if mutex is locked, and if we are the ones who locked it
+            if((mutexes[unlockMe].lock) && (mutexes[unlockMe].lockedBy == taskCurrent))
+            {
+                // Is there anyone waiting to lock this resource?
+               if(mutexes[unlockMe].queueSize == 0)
+               {
+                   mutexes[unlockMe].lock = false; // Unlock, no one is waiting
+               }
+               else
+               {
+                   // Change state of next task in the queue, and set the lock to it
+                   tcb[mutexes[unlockMe].processQueue[0]].state = STATE_READY;
+                   mutexes[unlockMe].lockedBy =  mutexes[unlockMe].processQueue[0];
+
+                   // Shift process queue down 1
+                  for(i = 0; i < mutexes[unlockMe].queueSize - 1; i++)
+                  {
+                      mutexes[unlockMe].processQueue[i] = mutexes[unlockMe].processQueue[i + 1];
+                  }
+                  mutexes[unlockMe].queueSize--; // Decrement queueSize to reflect correct queue index
+
+                  // PendSV pending, exception for context switching
+                  NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+               }
             }
             break;
     }
