@@ -28,6 +28,7 @@
 
 // Cycles for Systick 1ms requirement
 #define CYCLES 40000
+
 // mutex
 typedef struct _mutex
 {
@@ -92,6 +93,7 @@ bool initMutex(uint8_t mutex)
     {
         mutexes[mutex].lock = false;
         mutexes[mutex].lockedBy = 0;
+        mutexes[mutex].queueSize = 0; // Added to make sure we start off at 0
     }
     return ok;
 }
@@ -280,6 +282,7 @@ void post(int8_t semaphore)
 // REQUIRED: modify this function to lock a mutex using pendsv
 void lock(int8_t mutex)
 {
+    lockSvcCall(mutex); // svc #2, pass mutex value to R0
 }
 
 // REQUIRED: modify this function to unlock a mutex using pendsv
@@ -349,6 +352,27 @@ void svCallIsr(void)
 
             // PendSV pending, exception for context switching
             NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+            break;
+        case 2: // Lock
+            // Store Mutex in TCB
+            tcb[taskCurrent].mutex = currStack[0]; // R0 contains mutex
+
+            // Check if mutex is locked, lock it if it isn't or block the task if it is
+            if(!mutexes[tcb[taskCurrent].mutex].lock)
+            {
+                mutexes[tcb[taskCurrent].mutex].lock = true;
+                mutexes[tcb[taskCurrent].mutex].lockedBy = taskCurrent;
+            }
+            else
+            {
+                // Set state to blocked, add process to queue, increment queue
+                tcb[taskCurrent].state = STATE_BLOCKED_MUTEX;
+                mutexes[tcb[taskCurrent].mutex].processQueue[mutexes[tcb[taskCurrent].mutex].queueSize] = taskCurrent;
+                mutexes[tcb[taskCurrent].mutex].queueSize++;
+
+                // PendSV pending, exception for context switching
+                NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+            }
             break;
     }
 

@@ -77,7 +77,7 @@ int main(void)
     ok &= createThread(important, "Important", 0, 1024);
     ok &= createThread(uncooperative, "Uncoop", 6, 1024);
     ok &= createThread(errant, "Errant", 6, 1024);
-    ok &= createThread(shell, "Shell", 6, 4096);
+    //ok &= createThread(shell, "Shell", 6, 4096);
 
     // Start up RTOS
     if (ok)

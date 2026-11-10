@@ -14,6 +14,7 @@
 	.def loadTask
 	.def yieldSvcCall
 	.def sleepSvcCall
+	.def lockSvcCall
 	.def swPush
 	.def swPop
 
@@ -71,6 +72,11 @@ yieldSvcCall:
 	; void sleepSvcCall(uint32_t tick), called from sleep, we need to pass a time
 sleepSvcCall:
 	SVC #1
+	BX LR
+
+	; void lockSvcCall(int8_t mutex), called from lock, we need to lock a resource
+lockSvcCall:
+	SVC # 2
 	BX LR
 
 	; void *swPush(void), store R4-11 to top of psp stack of current task
