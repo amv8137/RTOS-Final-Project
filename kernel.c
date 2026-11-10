@@ -272,6 +272,7 @@ void sleep(uint32_t tick)
 // REQUIRED: modify this function to wait a semaphore using pendsv
 void wait(int8_t semaphore)
 {
+    waitSvcCall(semaphore); // svc #4, pass semaphore to R0
 }
 
 // REQUIRED: modify this function to signal a semaphore is available using pendsv
@@ -342,6 +343,8 @@ void svCallIsr(void)
     uint8_t unlockMe;
     uint8_t i;
 
+    // Store which semaphore we are using
+    uint8_t currSema;
 
     // Case statement to distinguish which service call was requested
     switch (svcNum)
@@ -380,7 +383,7 @@ void svCallIsr(void)
             }
             break;
         case 3: // Unlock
-            // Grab mutex from Stack
+            // Grab mutex from stack
             unlockMe = currStack[0]; // R0 contains mutex
 
             // Check if mutex is locked, and if we are the ones who locked it
@@ -397,7 +400,7 @@ void svCallIsr(void)
                    tcb[mutexes[unlockMe].processQueue[0]].state = STATE_READY;
                    mutexes[unlockMe].lockedBy =  mutexes[unlockMe].processQueue[0];
 
-                   // Shift process queue down 1
+                   // Shift process queue down 1 (age the list)
                   for(i = 0; i < mutexes[unlockMe].queueSize - 1; i++)
                   {
                       mutexes[unlockMe].processQueue[i] = mutexes[unlockMe].processQueue[i + 1];
@@ -407,6 +410,28 @@ void svCallIsr(void)
                   // PendSV pending, exception for context switching
                   NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
                }
+            }
+            break;
+        case 4: // Wait
+            // Store semaphore in TCB
+            currSema = currStack[0];
+
+            if(semaphores[currSema].count > 0)
+            {
+                semaphores[currSema].count--; // Take a space
+            }
+            else
+            {
+                // Change state to blocked and record blocking semaphore
+                tcb[taskCurrent].state = STATE_BLOCKED_SEMAPHORE;
+                tcb[taskCurrent].semaphore = currSema;
+
+                // Add task to queue and increment queue size
+                semaphores[currSema].processQueue[semaphores[currSema].queueSize] = taskCurrent;
+                semaphores[currSema].queueSize++;
+
+                // PendSV pending, exception for context switching
+                NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
             }
             break;
     }

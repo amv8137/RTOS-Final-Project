@@ -30,6 +30,7 @@ void yieldSvcCall(void);
 void sleepSvcCall(uint32_t tick);
 void lockSvcCall(int8_t mutex);
 void unlockSvcCall(int8_t mutex);
+void waitSvcCall(int8_t semaphore);
 
 // pendSv assembly functions
 void *swPush(void); // Push R4-R11 (store)
