@@ -101,8 +101,11 @@ bool initMutex(uint8_t mutex)
 bool initSemaphore(uint8_t semaphore, uint8_t count)
 {
     bool ok = (semaphore < MAX_SEMAPHORES);
+    // if check was missing
+    if(ok)
     {
         semaphores[semaphore].count = count;
+        semaphores[semaphore].queueSize = 0;
     }
     return ok;
 }
@@ -269,24 +272,25 @@ void sleep(uint32_t tick)
     sleepSvcCall(tick); // svc #1, pass ticks to be stored in R0 which can be retrieved later from the psp stack
 }
 
-// REQUIRED: modify this function to wait a semaphore using pendsv
+// DONE: modify this function to wait a semaphore using pendsv
 void wait(int8_t semaphore)
 {
     waitSvcCall(semaphore); // svc #4, pass semaphore to R0
 }
 
-// REQUIRED: modify this function to signal a semaphore is available using pendsv
+// DONE: modify this function to signal a semaphore is available using pendsv
 void post(int8_t semaphore)
 {
+    postSvcCall(semaphore);
 }
 
-// Done: modify this function to lock a mutex using pendsv
+// DONE: modify this function to lock a mutex using pendsv
 void lock(int8_t mutex)
 {
     lockSvcCall(mutex); // svc #2, pass mutex value to R0
 }
 
-// REQUIRED: modify this function to unlock a mutex using pendsv
+// DONE: modify this function to unlock a mutex using pendsv
 void unlock(int8_t mutex)
 {
     unlockSvcCall(mutex); // svc #3, pass mutex value to R0
@@ -390,30 +394,31 @@ void svCallIsr(void)
             if((mutexes[unlockMe].lock) && (mutexes[unlockMe].lockedBy == taskCurrent))
             {
                 // Is there anyone waiting to lock this resource?
-               if(mutexes[unlockMe].queueSize == 0)
+               if(mutexes[unlockMe].queueSize > 0)
                {
-                   mutexes[unlockMe].lock = false; // Unlock, no one is waiting
+                   // Change state of next task in the queue, and set the lock to it
+                  tcb[mutexes[unlockMe].processQueue[0]].state = STATE_READY;
+                  mutexes[unlockMe].lockedBy =  mutexes[unlockMe].processQueue[0];
+
+                  mutexes[unlockMe].queueSize--; // Decrement queueSize to reflect correct queue index
+
+                  // Shift process queue down 1 (age the list)
+                 for(i = 0; i < mutexes[unlockMe].queueSize; i++)
+                 {
+                     mutexes[unlockMe].processQueue[i] = mutexes[unlockMe].processQueue[i + 1];
+                 }
+
+                 // PendSV pending, exception for context switching
+                 NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
                }
                else
                {
-                   // Change state of next task in the queue, and set the lock to it
-                   tcb[mutexes[unlockMe].processQueue[0]].state = STATE_READY;
-                   mutexes[unlockMe].lockedBy =  mutexes[unlockMe].processQueue[0];
-
-                   // Shift process queue down 1 (age the list)
-                  for(i = 0; i < mutexes[unlockMe].queueSize - 1; i++)
-                  {
-                      mutexes[unlockMe].processQueue[i] = mutexes[unlockMe].processQueue[i + 1];
-                  }
-                  mutexes[unlockMe].queueSize--; // Decrement queueSize to reflect correct queue index
-
-                  // PendSV pending, exception for context switching
-                  NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+                   mutexes[unlockMe].lock = false; // Unlock, no one is waiting
                }
             }
             break;
         case 4: // Wait
-            // Store semaphore in TCB
+            // Store semaphore
             currSema = currStack[0];
 
             if(semaphores[currSema].count > 0)
@@ -432,6 +437,32 @@ void svCallIsr(void)
 
                 // PendSV pending, exception for context switching
                 NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+            }
+            break;
+        case 5: // Post
+            // Store semaphore
+            currSema = currStack[0];
+
+            // Is there anyone waiting in queue?
+            if(semaphores[currSema].queueSize > 0)
+            {
+                // Set the state of the next task in Queue to ready
+                tcb[semaphores[currSema].processQueue[0]].state = STATE_READY;
+
+                semaphores[currSema].queueSize--; // Decrement queueSize to reflect correct queue index
+
+               // Shift process queue down 1 (age the list)
+               for(i = 0; i < semaphores[currSema].queueSize; i++)
+               {
+                   semaphores[currSema].processQueue[i] = semaphores[currSema].processQueue[i + 1];
+               }
+
+               // PendSV pending, exception for context switching
+               NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+            }
+            else
+            {
+                semaphores[currSema].count++; // Produce an a sempaphore signal
             }
             break;
     }

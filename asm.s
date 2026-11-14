@@ -17,6 +17,7 @@
 	.def lockSvcCall
 	.def unlockSvcCall
 	.def waitSvcCall
+	.def postSvcCall
 	.def swPush
 	.def swPop
 
@@ -81,14 +82,20 @@ lockSvcCall:
 	SVC # 2
 	BX LR
 
-	; void unlockSvcCall(int8_t mutex), called from lock, we need to unlock a resource
+	; void unlockSvcCall(int8_t mutex), called from unlock, we need to unlock a resource
 unlockSvcCall:
 	SVC # 3
 	BX LR
 
-; void waitSvcCall(int8_t semaphore), called from lock, we need to increment the semaphore count and handle blocked tasks
+; void waitSvcCall(int8_t semaphore), called from wait, we need to decrement the semaphore count and handle blocked tasks
 waitSvcCall:
 	SVC # 4
+	BX LR
+
+; void postSvcCall(int8_t semaphore), called from post, we need to increment the semaphore count and handle blocked tasks by decrementing if
+; queue is greater than 0(someones waiting)
+postSvcCall:
+	SVC # 5
 	BX LR
 
 	; void *swPush(void), store R4-11 to top of psp stack of current task
