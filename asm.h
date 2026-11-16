@@ -9,6 +9,14 @@
 #define ASM_H_
 
 #include <stdint.h>
+#include <stdbool.h>
+
+// Subcommands, used by shell and kernel
+// Svc #6
+#define REBOOT 0
+#define SCHED 1
+#define PI 2
+#define PREEMPT 3
 
 // Stack Pointer Access
 uint32_t getPsp(void);
@@ -32,6 +40,7 @@ void lockSvcCall(int8_t mutex);
 void unlockSvcCall(int8_t mutex);
 void waitSvcCall(int8_t semaphore);
 void postSvcCall(int8_t semaphore);
+void sysconSvcCall(int8_t subcommand, bool on); // Sub commands are: reboot, sched, pi, preempt
 
 // pendSv assembly functions
 void *swPush(void); // Push R4-R11 (store)

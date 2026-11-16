@@ -18,6 +18,7 @@
 	.def unlockSvcCall
 	.def waitSvcCall
 	.def postSvcCall
+	.def sysconSvcCall
 	.def swPush
 	.def swPop
 
@@ -87,15 +88,20 @@ unlockSvcCall:
 	SVC # 3
 	BX LR
 
-; void waitSvcCall(int8_t semaphore), called from wait, we need to decrement the semaphore count and handle blocked tasks
+	; void waitSvcCall(int8_t semaphore), called from wait, we need to decrement the semaphore count and handle blocked tasks
 waitSvcCall:
 	SVC # 4
 	BX LR
 
-; void postSvcCall(int8_t semaphore), called from post, we need to increment the semaphore count and handle blocked tasks by decrementing if
-; queue is greater than 0(someones waiting)
+	; void postSvcCall(int8_t semaphore), called from post, we need to increment the semaphore count and handle blocked tasks by decrementing if
+	; queue is greater than 0(someones waiting)
 postSvcCall:
 	SVC # 5
+	BX LR
+
+	; void sysconSvcCall(int8_t subcommand, bool on), svc call for system control/config
+sysconSvcCall:
+	SVC #6
 	BX LR
 
 	; void *swPush(void), store R4-11 to top of psp stack of current task

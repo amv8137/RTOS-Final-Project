@@ -18,6 +18,7 @@
 #include "kernel.h"
 #include "faults.h"
 #include "asm.h"
+#include "uart0.h"
 
 //-----------------------------------------------------------------------------
 // RTOS Defines and Kernel Variables
@@ -189,7 +190,7 @@ void startRtos(void)
 {
     initFaultHandlers(); // Enable faults
     taskCurrent = rtosScheduler();
-    // TO DO: set up srd bits with MPU implementation (apply sram access) here
+    // TODO: set up srd bits with MPU implementation (apply sram access) here
 
     setPsp((uint32_t)tcb[taskCurrent].sp); // Set psp based on current tasks stack pointer
     setAsp();
@@ -384,6 +385,9 @@ void svCallIsr(void)
     // Store which semaphore we are using
     uint8_t currSema;
 
+    // Store subcommand
+    uint8_t subcommand;
+
     // Case statement to distinguish which service call was requested
     switch (svcNum)
     {
@@ -497,6 +501,50 @@ void svCallIsr(void)
             else
             {
                 semaphores[currSema].count++; // Produce an a sempaphore signal
+            }
+            break;
+        case 6: // System control/config
+            // Store subcommand value
+            subcommand = currStack[0];
+
+            switch(subcommand)
+            {
+                case REBOOT:
+                    NVIC_APINT_R = NVIC_APINT_VECTKEY | NVIC_APINT_SYSRESETREQ; // System reset request
+                    break;
+                case SCHED:
+                    // Check if user requested round robin, adjust accordingly
+                    if(currStack[1])
+                    {
+                        priorityScheduler = true;
+                    }
+                    else
+                    {
+                        priorityScheduler = false;
+                    }
+                    break;
+                case  PI:
+                    // Turn PI on or off
+                    if(currStack[1])
+                    {
+                        priorityInheritance = true;
+                    }
+                    else
+                    {
+                        priorityInheritance = false;
+                    }
+                    break;
+                case PREEMPT:
+                    // Turn preemption on or off
+                    if(currStack[1])
+                    {
+                        preemption = true;
+                    }
+                    else
+                    {
+                        preemption = false;
+                    }
+                    break;
             }
             break;
     }

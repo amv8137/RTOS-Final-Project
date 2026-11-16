@@ -19,6 +19,126 @@
 // DONE: Add header files here for your strings functions, ...
 #include "stringlite.h"
 #include "terminal.h"
+#include "uart0.h"
+
+// Svc Calls
+#include "asm.h"
+
+//===============================
+// Commands
+//===============================
+
+static void handleReboot(USER_DATA *data)
+{
+    sysconSvcCall(REBOOT, 0);
+}
+
+static void handlePs(USER_DATA *data)
+{
+}
+
+static void handleIpcs(USER_DATA *data)
+{
+}
+
+static void handleKill(USER_DATA *data)
+{
+    uint32_t pid = (uint32_t) getFieldInteger(data, 1);
+}
+
+static void handlePkill(USER_DATA *data)
+{
+    char *name = getFieldString(data,1);
+}
+
+static void handlePi(USER_DATA *data)
+{
+    char *arg = getFieldString(data, 1);
+
+    // Check if user requested on or off, send correct arguments
+        if(stringComp(arg, "ON"))
+        {
+            sysconSvcCall(PI, 1);
+            putsUart0("pi on\r\n");
+        }
+        else if(stringComp(arg, "OFF"))
+        {
+            sysconSvcCall(PI, 0);
+            putsUart0("pi off\r\n");
+        }
+}
+
+static void handlePreempt(USER_DATA *data)
+{
+    char *arg = getFieldString(data, 1);
+
+    // Check if user requested on or off, send correct arguments
+    if(stringComp(arg, "ON"))
+    {
+        sysconSvcCall(PREEMPT, 1);
+        putsUart0("preempt on\r\n");
+    }
+    else if(stringComp(arg, "OFF"))
+    {
+        sysconSvcCall(PREEMPT, 0);
+        putsUart0("preempt off\r\n");
+    }
+}
+
+static void handleSched(USER_DATA *data)
+{
+    char *arg = getFieldString(data, 1);
+
+    // Check if user requested prio or rr, send correct arguments
+    if(stringComp(arg, "PRIO"))
+    {
+        sysconSvcCall(SCHED, 1);
+        putsUart0("sched prio\r\n");
+    }
+    else if(stringComp(arg, "RR"))
+    {
+        sysconSvcCall(SCHED, 0);
+        putsUart0("sched rr\r\n");
+    }
+}
+
+static void handlePidof(USER_DATA *data)
+{
+    char *name = getFieldString(data,1);
+}
+
+//===================
+// Dispatch Table
+//===================
+
+
+typedef struct
+{
+    const char *name;
+    uint8_t minArguments;
+    void (*handler)(USER_DATA *data);
+} COMMAND;
+
+// For table we will use static and const, that way it cannot be changed while the program runs
+// and remains local to shell
+
+static const COMMAND commandTable[] =
+{
+     {"reboot", 0, handleReboot},
+     {"ps", 0, handlePs},
+     {"ipcs", 0, handleIpcs},
+     {"kill", 1, handleKill},
+     {"pkill", 1, handlePkill},
+     {"pi", 1, handlePi},
+     {"preempt", 1, handlePreempt},
+     {"sched", 1, handleSched},
+     {"pidof", 1, handlePidof},
+     // add commands here
+
+};
+
+// Auto update amount of command entries for shell to know when to stop looping
+#define NUM_COMMANDS (sizeof(commandTable) / sizeof(COMMAND))
 
 //-----------------------------------------------------------------------------
 // Subroutines
@@ -27,4 +147,58 @@
 // REQUIRED: add processing for the shell commands through the UART here
 void shell(void)
 {
+    USER_DATA data;
+
+    while(1)
+    {
+        putsUart0("> "); // mimic shell style of clean entries on uart
+        getsUart0(&data);
+
+        // Ok heres my way of handling the '&' in proc name & command, basically if its detected we strip it and turn a flag on for running in the background
+        bool background = false;
+        uint8_t i = 0;
+        while (data.buffer[i] != '\0')
+        {
+            if (data.buffer[i] == '&')
+            {
+                background = true;
+                data.buffer[i] = '\0';
+                break;
+            }
+            i++;
+        }
+
+        parseFields(&data);
+
+        bool valid = false;
+
+        // Check background flag for '&' pathway from proc name
+        if(background)
+        {
+            if (data.fieldCount >= 1)
+            {
+                // TODO: runBackground(getFieldString(&data,0));
+                valid = true;
+            }
+        }
+        else
+        {
+            uint8_t j;
+            // use isCommand to verify that it is and then go into the table to handle said command
+            for (j = 0; j < NUM_COMMANDS; j++)
+            {
+                if (isCommand(&data, commandTable[j].name, commandTable[j].minArguments))
+                {
+                    commandTable[j].handler(&data);
+                    valid = true;
+                    break;
+                }
+            }
+        }
+
+        if (!valid)
+        {
+            putsUart0("Invalid Command \r\n");
+        }
+    }
 }
