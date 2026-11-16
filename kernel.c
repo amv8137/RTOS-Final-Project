@@ -131,20 +131,54 @@ void initRtos(void)
     NVIC_ST_CTRL_R |= NVIC_ST_CTRL_ENABLE | NVIC_ST_CTRL_INTEN | NVIC_ST_CTRL_CLK_SRC;
 }
 
-// REQUIRED: Implement prioritization to NUM_PRIORITIES
+// DONE: Implement prioritization to NUM_PRIORITIES
 uint8_t rtosScheduler(void)
 {
-    bool ok;
-    static uint8_t task = 0xFF;
-    ok = false;
-    while (!ok)
+    // Check if we are set for priority scheduling
+    if(priorityScheduler)
     {
-        task++;
-        if (task >= MAX_TASKS)
-            task = 0;
-        ok = (tcb[task].state == STATE_READY);
+        // Array to keep track of last task ran on each prio level, initialize at 0xFF for wrap around
+        static uint8_t prioTask[NUM_PRIORITIES] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
+        uint8_t i; // Acts like the priority
+        uint8_t j; // Acts like the current task we are checking
+
+        // Check Priority
+        for(i = 0; i < NUM_PRIORITIES; i++)
+        {
+            for(j = 0; j < MAX_TASKS; j++)
+            {
+                prioTask[i]++;
+
+                // Keep prioTask in range
+                if(prioTask[i] >= MAX_TASKS)
+                {
+                    prioTask[i] = 0;
+                }
+
+                // Check if the priority is what we are looking for and if the task is ready
+                if(tcb[prioTask[i]].currentPriority == i && tcb[prioTask[i]].state == STATE_READY)
+                {
+                    return prioTask[i];
+                }
+            }
+        }
     }
-    return task;
+    else
+    {
+        // Round Robin
+        bool ok;
+        static uint8_t task = 0xFF;
+        ok = false;
+        while (!ok)
+        {
+            task++;
+            if (task >= MAX_TASKS)
+                task = 0;
+            ok = (tcb[task].state == STATE_READY);
+        }
+        return task;
+    }
+    return 0; // We should not get here, something went wrong
 }
 
 // REQUIRED: modify this function to start the operating system
