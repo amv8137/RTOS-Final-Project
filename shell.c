@@ -104,7 +104,21 @@ static void handleSched(USER_DATA *data)
 
 static void handlePidof(USER_DATA *data)
 {
+    char pidVal[11]; // Store pid as a string to print
     char *name = getFieldString(data,1);
+    uint32_t pid = taskmanSvcCall(PIDOF, 0, name); // Store pid from svc call return
+
+    if(pid)
+    {
+        intToHex(pid, pidVal);
+        putsUart0("PID: ");
+        putsUart0(pidVal);
+        putsUart0("\r\n");
+    }
+    else
+    {
+        putsUart0("Invalid Task Name\r\n");
+    }
 }
 
 //===================

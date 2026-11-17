@@ -19,6 +19,7 @@
 	.def waitSvcCall
 	.def postSvcCall
 	.def sysconSvcCall
+	.def taskmanSvcCall
 	.def swPush
 	.def swPop
 
@@ -102,6 +103,11 @@ postSvcCall:
 	; void sysconSvcCall(int8_t subcommand, bool on), svc call for system control/config
 sysconSvcCall:
 	SVC #6
+	BX LR
+
+	; uint32_t taskmanSvcCall(int8_t subcommand, uint32_t pid, char *name), svc call for task management
+taskmanSvcCall:
+	SVC #7
 	BX LR
 
 	; void *swPush(void), store R4-11 to top of psp stack of current task

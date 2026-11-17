@@ -80,7 +80,7 @@ void initHw(void)
     waitMicrosecond(250000);
 }
 
-// REQUIRED: add code to return a value from 0-127 indicating which of 7 PBs are pressed
+// DONE: add code to return a value from 0-127 indicating which of 7 PBs are pressed
 uint8_t readPbs(void)
 {
     // No button pressed by default

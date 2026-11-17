@@ -20,6 +20,9 @@
 #include "asm.h"
 #include "uart0.h"
 
+// Needed for pidof
+#include "stringlite.h"
+
 //-----------------------------------------------------------------------------
 // RTOS Defines and Kernel Variables
 //-----------------------------------------------------------------------------
@@ -544,6 +547,41 @@ void svCallIsr(void)
                     {
                         preemption = false;
                     }
+                    break;
+            }
+            break;
+        case 7: // Task Management
+            // Store subcommand value
+            subcommand = currStack[0];
+
+            switch(subcommand)
+            {
+                case KILL:
+                    for(i = 0; i < MAX_TASKS; i++)
+                    {
+                        // Find PID in TCB
+                        if((uint32_t)tcb[i].pid == currStack[1])
+                        {
+                            tcb[i].state = STATE_KILLED;
+                            free_to_heap(tcb[i].pid); // TODO: pid will not work, this is just a placeholder, having a hard time figuring out how to pass correct address
+                        }
+                    }
+                    break;
+                case PIDOF:
+                    // Set currStack to 0, if no task by the given name was found
+                    currStack[0] = 0;
+                    for(i = 0; i < MAX_TASKS; i++)
+                    {
+                        // Make sure we skip invalid tasks, and compare
+                        if(!(tcb[i].state == STATE_INVALID) && stringComp( tcb[i].name,(char *)currStack[2]))
+                        {
+                            currStack[0] = (uint32_t)tcb[i].pid; // Found it, set it to R0 to return value
+                            break;
+                        }
+                    }
+                    break;
+                case BACKGROUND:
+
                     break;
             }
             break;

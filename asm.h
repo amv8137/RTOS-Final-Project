@@ -18,6 +18,11 @@
 #define PI 2
 #define PREEMPT 3
 
+// Svc #7
+#define KILL 0
+#define PIDOF 1
+#define BACKGROUND 2
+
 // Stack Pointer Access
 uint32_t getPsp(void);
 uint32_t getMsp(void);
@@ -41,6 +46,7 @@ void unlockSvcCall(int8_t mutex);
 void waitSvcCall(int8_t semaphore);
 void postSvcCall(int8_t semaphore);
 void sysconSvcCall(int8_t subcommand, bool on); // Sub commands are: reboot, sched, pi, preempt
+uint32_t taskmanSvcCall(int8_t subcommand, uint32_t pid, char *name); // Sub commands are: kill, pidof, run in background
 
 // pendSv assembly functions
 void *swPush(void); // Push R4-R11 (store)
