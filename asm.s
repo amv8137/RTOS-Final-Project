@@ -20,6 +20,7 @@
 	.def postSvcCall
 	.def sysconSvcCall
 	.def taskmanSvcCall
+	.def memSvcCall
 	.def swPush
 	.def swPop
 
@@ -108,6 +109,11 @@ sysconSvcCall:
 	; uint32_t taskmanSvcCall(int8_t subcommand, uint32_t pid, char *name), svc call for task management
 taskmanSvcCall:
 	SVC #7
+	BX LR
+
+	; void * memSvcCall(int8_t subcommand, uint32_t size_in_bytes), called from yield, doorway context switching
+memSvcCall:
+	SVC #9
 	BX LR
 
 	; void *swPush(void), store R4-11 to top of psp stack of current task

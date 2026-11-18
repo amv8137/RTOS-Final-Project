@@ -117,7 +117,7 @@ static void handlePidof(USER_DATA *data)
     }
     else
     {
-        putsUart0("Invalid Task Name\r\n");
+        putsUart0("Task Name not found\r\n");
     }
 }
 

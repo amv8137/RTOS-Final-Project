@@ -222,7 +222,7 @@ bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackByt
         if (!found)
         {
             // Attempt to allocate space for task
-            void *bottomOfStack = malloc_from_heap(stackBytes);
+            void *bottomOfStack = malloc_from_local(stackBytes, (uint32_t)fn);
 
             // Could we malloc?
             if (bottomOfStack != 0)
@@ -285,6 +285,8 @@ bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackByt
 //           unlock any mutexes, mark state as killed
 void killThread(_fn fn)
 {
+    // Svc call to kill thread
+    taskmanSvcCall(KILL,(uint32_t)fn, 0);
 }
 
 // REQUIRED: modify this function to restart a thread, including creating a stack
@@ -390,6 +392,9 @@ void svCallIsr(void)
 
     // Store subcommand
     uint8_t subcommand;
+
+    // Malloc and free variable(s)
+    uint32_t pidOrSize;
 
     // Case statement to distinguish which service call was requested
     switch (svcNum)
@@ -563,7 +568,7 @@ void svCallIsr(void)
                         if((uint32_t)tcb[i].pid == currStack[1])
                         {
                             tcb[i].state = STATE_KILLED;
-                            free_to_heap(tcb[i].pid); // TODO: pid will not work, this is just a placeholder, having a hard time figuring out how to pass correct address
+                            free_to_local((uint32_t)tcb[i].pid);
                         }
                     }
                     break;
@@ -585,6 +590,20 @@ void svCallIsr(void)
                     break;
             }
             break;
+            case 9: // Malloc and Free
+                // Store subcommand value
+                subcommand = currStack[0];
+                pidOrSize = currStack[1];
+
+                switch(subcommand)
+                {
+                    case MALLOC:
+                        currStack[0] = (uint32_t)malloc_from_local(pidOrSize, (uint32_t)tcb[taskCurrent].pid);
+                        break;
+                    case FREE:
+                        free_to_local(pidOrSize);
+                        break;
+                }
     }
 
 }
