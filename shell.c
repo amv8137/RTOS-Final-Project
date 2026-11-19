@@ -21,8 +21,9 @@
 #include "terminal.h"
 #include "uart0.h"
 
-// Svc Calls
+// Svc Calls and Kernel
 #include "asm.h"
+#include "kernel.h"
 
 //===============================
 // Commands
@@ -35,6 +36,85 @@ static void handleReboot(USER_DATA *data)
 
 static void handlePs(USER_DATA *data)
 {
+    uint8_t numTasks;
+    uint8_t i;
+
+    // Variables to convert data to string
+    char pidStr[11];
+    char tickStr[11];
+    char prioStr[11];
+    char cpuStr[11];
+
+    // Array of structs to hold ps data
+    PS_DATA psData[MAX_TASKS];
+
+    // Svc Call to get data
+    numTasks = sysinfoSvcCall(PS, psData);
+
+    // Loop through to print data
+    for(i = 0; i < numTasks; i++)
+    {
+        intToHex(psData[i].pid, pidStr);
+        intToStr(psData[i].ticks, tickStr);
+        intToStr(psData[i].currentPriority, prioStr);
+        intToStr(psData[i].cpuTime, cpuStr);
+        putsUart0("PID: ");
+        putsUart0(pidStr);
+        putsUart0("| Task Name: ");
+        putsUart0(psData[i].name);
+        putsUart0("| Sleep Time Remaining: ");
+        putsUart0(tickStr);
+        putsUart0(" ticks ");
+
+        // Determine blocked resource
+        if(psData[i].state == 5)
+        {
+            // There is only one mutex resource
+            putsUart0("| Blocked Resource: Resource 0 ");
+        }
+        else if(psData[i].state == 4)
+        {
+            switch(psData[i].blockedResource)
+            {
+                case keyPressed:
+                    putsUart0("| Blocked Resource: keyPressed ");
+                break;
+                case keyReleased:
+                    putsUart0("| Blocked Resource: keyReleased ");
+                break;
+                case flashReq:
+                    putsUart0("| Blocked Resource: flashReq ");
+                break;
+            }
+        }
+
+        putsUart0("| CPU % Time: ");
+        putsUart0(cpuStr);
+
+        // Determine state
+        switch(psData[i].state)
+        {
+            case 1:
+                putsUart0("| State: Ready ");
+            break;
+            case 3:
+                putsUart0("| State: Delayed ");
+            break;
+            case 4:
+                putsUart0("| State: Blocked by Semaphore ");
+            break;
+            case 5:
+                putsUart0("| State: Blocked by Mutex ");
+            break;
+            case 6:
+                putsUart0("| State: Killed ");
+            break;
+        }
+
+        putsUart0("| Current Priority: ");
+        putsUart0(prioStr);
+        putsUart0("\r\n");
+    }
 }
 
 static void handleIpcs(USER_DATA *data)

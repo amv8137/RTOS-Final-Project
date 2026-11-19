@@ -386,12 +386,16 @@ void svCallIsr(void)
     // Stores which mutex we are trying to unlock
     uint8_t unlockMe;
     uint8_t i;
+    uint8_t j;
 
     // Store which semaphore we are using
     uint8_t currSema;
 
     // Store subcommand
     uint8_t subcommand;
+
+    // Pointer to write to our structs that pass data from the tcb (PS and IPCS)
+    PS_DATA *psStruct;
 
     // Malloc and free variable(s)
     uint32_t pidOrSize;
@@ -585,11 +589,61 @@ void svCallIsr(void)
                         }
                     }
                     break;
-                case BACKGROUND:
+                case BACKGROUND: // TODO: fill in with resumeThread and createThread to bring a task to life
 
                     break;
             }
             break;
+            case 8: // System Info
+                // Store subcommand value
+                subcommand = currStack[0];
+
+                switch(subcommand)
+                {
+                    case PS:
+                        // Set pointer to struct address passed in
+                        psStruct = (void *)currStack[1];
+                        j = 0;
+                        for(i = 0; i < MAX_TASKS; i++)
+                        {
+                            if(tcb[i].state != STATE_INVALID)
+                            {
+                                psStruct[j].state = tcb[i].state;
+                                psStruct[j].pid = (uint32_t)tcb[i].pid;
+                                psStruct[j].currentPriority = tcb[i].currentPriority;
+                                psStruct[j].ticks = tcb[i].ticks;
+
+                                // Fill in thread name
+                                uint8_t n = 0;
+                                while(tcb[i].name[n] != '\0' && n < 15) // 15 characters + '\0'
+                                {
+                                    psStruct[j].name[n] = tcb[i].name[n];
+                                    n++;
+                                }
+                                psStruct[j].name[n] = '\0';
+
+                                // Check if blocking resource is a mutex or a semaphore
+                                if(tcb[i].state == STATE_BLOCKED_MUTEX)
+                                {
+                                    psStruct[j].blockedResource = tcb[i].mutex;
+                                }
+                                else if(tcb[i].state == STATE_BLOCKED_SEMAPHORE)
+                                {
+                                    psStruct[j].blockedResource = tcb[i].semaphore;
+                                }
+                                psStruct[j].cpuTime = 0; // TODO: Implement ping pong calculation from class
+                                j++;
+                            }
+                        }
+
+                        // Return number of tasks recorded
+                        currStack[0]= j;
+
+                        break;
+                    case IPCS:
+                        break;
+                }
+                break;
             case 9: // Malloc and Free
                 // Store subcommand value
                 subcommand = currStack[0];

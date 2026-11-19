@@ -20,6 +20,7 @@
 	.def postSvcCall
 	.def sysconSvcCall
 	.def taskmanSvcCall
+	.def sysinfoSvcCall
 	.def memSvcCall
 	.def swPush
 	.def swPop
@@ -111,7 +112,12 @@ taskmanSvcCall:
 	SVC #7
 	BX LR
 
-	; void * memSvcCall(int8_t subcommand, uint32_t size_in_bytes), called from yield, doorway context switching
+	; uint8_t sysinfoSvcCall(int8_t subcommand, void *structAdd), svc call to copy data from the tcb to be printed
+sysinfoSvcCall:
+	SVC #8
+	BX LR
+
+	; void * memSvcCall(int8_t subcommand, uint32_t size_in_bytes), used for free and malloc
 memSvcCall:
 	SVC #9
 	BX LR

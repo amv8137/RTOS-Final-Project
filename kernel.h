@@ -40,6 +40,18 @@ typedef void (*_fn)();
 // tasks
 #define MAX_TASKS 12
 
+// PS struct
+typedef struct
+{
+    uint8_t state;
+    uint32_t pid;
+    uint8_t currentPriority;
+    uint32_t ticks;
+    char name[16];
+    uint8_t blockedResource;
+    uint8_t cpuTime;
+} PS_DATA;
+
 //-----------------------------------------------------------------------------
 // Subroutines
 //-----------------------------------------------------------------------------
