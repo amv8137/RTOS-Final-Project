@@ -69,6 +69,14 @@ bool priorityScheduler = true;    // priority (true) or round-robin (false)
 bool priorityInheritance = false; // priority inheritance for mutexes
 bool preemption = true;           // preemption (true) or cooperative (false)
 
+// Cpu time variables
+uint32_t bufferA[MAX_TASKS] = {0};
+uint32_t bufferB[MAX_TASKS] = {0};
+uint32_t startTime = 0;
+uint32_t timeElapsed = 0;
+uint32_t millisecond = 0;
+bool currBuff = 0; // 0 == bufferA, 1 == bufferB
+
 // tcb
 #define NUM_PRIORITIES   8
 struct _tcb
@@ -89,6 +97,33 @@ struct _tcb
 //-----------------------------------------------------------------------------
 // Subroutines
 //-----------------------------------------------------------------------------
+
+// Get time function
+uint32_t getTime(void)
+{
+    // Calculate time stamp by turning our ms count into ticks, and finding the remaining ticks
+    // then adding them together
+    uint32_t msTicks = millisecond * CYCLES;
+    uint32_t fractTicks = CYCLES - NVIC_ST_CURRENT_R;
+    uint32_t timeStamp = msTicks + fractTicks;
+    return timeStamp;
+}
+
+// Calculate Cpu percentage
+uint32_t calcCpu(uint8_t index)
+{
+    uint32_t ratio = 0;
+
+    if(currBuff)
+    {
+        ratio = bufferA[index] / 4000;
+    }
+    else
+    {
+        ratio = bufferB[index] / 4000;
+    }
+    return ratio;
+}
 
 bool initMutex(uint8_t mutex)
 {
@@ -192,7 +227,8 @@ uint8_t rtosScheduler(void)
 void startRtos(void)
 {
     initFaultHandlers(); // Enable faults
-    taskCurrent = rtosScheduler();
+    taskCurrent = rtosScheduler(); // Pick next task
+    startTime = getTime();
     // TODO: set up srd bits with MPU implementation (apply sram access) here
 
     setPsp((uint32_t)tcb[taskCurrent].sp); // Set psp based on current tasks stack pointer
@@ -343,6 +379,45 @@ void systickIsr(void)
     // Traverse the tcb looking for delayed states
     uint8_t i;
 
+    // Increment the millisecond counter
+    millisecond++;
+
+    // Flip buffer when 1 second window hit
+    if(!(millisecond % 1000))
+    {
+        // Update elapsed time
+        timeElapsed = getTime() - startTime;
+
+        // Record time for current task running before switching buffer
+        if(currBuff)
+        {
+            bufferB[taskCurrent] += timeElapsed;
+        }
+        else
+        {
+            bufferA[taskCurrent] += timeElapsed;
+        }
+
+        // Toggle buffer switch
+        currBuff = !currBuff;
+
+        // Get new start time
+        startTime = getTime();
+
+        // Clear buffer from previous window
+        for(i = 0; i < MAX_TASKS; i++)
+        {
+            if(currBuff)
+            {
+                bufferB[i] = 0;
+            }
+            else
+            {
+                bufferA[i] = 0;
+            }
+        }
+    }
+
     for(i = 0; i < MAX_TASKS; i++)
     {
         if((tcb[i].state == STATE_DELAYED) && (tcb[i].ticks > 0))
@@ -359,12 +434,28 @@ void systickIsr(void)
 // REQUIRED: in coop and preemptive, modify this function to add support for task switching
 void pendSvIsr(void)
 {
+    // We need to store current tasks elapsed time here
+    timeElapsed = getTime() - startTime;
+
+    // Record time into correct buffer
+    if(currBuff)
+    {
+        bufferB[taskCurrent] += timeElapsed;
+    }
+    else
+    {
+        bufferA[taskCurrent] += timeElapsed;
+    }
+
     // Hardware will store exception frame, we need to push R4-R11, and store psp into the tcb
     // the address will be decremented by 32 bytes(8 registers x 4 bytes) from the assembly function
     tcb[taskCurrent].sp = swPush();
 
     // Call the Scheduler
     taskCurrent = rtosScheduler();
+
+    // Get new start time
+    startTime = getTime();
 
     // TODO: RESTORE SRD BITS
 
@@ -631,7 +722,7 @@ void svCallIsr(void)
                                 {
                                     psStruct[j].blockedResource = tcb[i].semaphore;
                                 }
-                                psStruct[j].cpuTime = 0; // TODO: Implement ping pong calculation from class
+                                psStruct[j].cpuTime = calcCpu(i); // TODO: Implement ping pong calculation from class
                                 j++;
                             }
                         }
