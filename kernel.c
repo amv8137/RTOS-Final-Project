@@ -105,6 +105,13 @@ uint32_t getTime(void)
     // then adding them together
     uint32_t msTicks = millisecond * CYCLES;
     uint32_t fractTicks = CYCLES - NVIC_ST_CURRENT_R;
+
+    // Check if systick wrapped around but has not been serviced yet, adjust ms value to properly reflect that(pg. 160 bit 26)
+    if (NVIC_INT_CTRL_R & NVIC_INT_CTRL_PENDSTSET)
+    {
+        msTicks += CYCLES; // Add 1 ms
+        fractTicks = CYCLES - NVIC_ST_CURRENT_R; // Read current again to match the correct count
+    }
     uint32_t timeStamp = msTicks + fractTicks;
     return timeStamp;
 }
@@ -401,9 +408,6 @@ void systickIsr(void)
         // Toggle buffer switch
         currBuff = !currBuff;
 
-        // Get new start time
-        startTime = getTime();
-
         // Clear buffer from previous window
         for(i = 0; i < MAX_TASKS; i++)
         {
@@ -416,6 +420,9 @@ void systickIsr(void)
                 bufferA[i] = 0;
             }
         }
+
+        // Get new start time
+        startTime = getTime();
     }
 
     for(i = 0; i < MAX_TASKS; i++)
@@ -454,13 +461,13 @@ void pendSvIsr(void)
     // Call the Scheduler
     taskCurrent = rtosScheduler();
 
-    // Get new start time
-    startTime = getTime();
-
     // TODO: RESTORE SRD BITS
 
     // Restore PSP, and then pop registers
     swPop(tcb[taskCurrent].sp);
+
+    // Get new start time
+    startTime = getTime();
 }
 
 // REQUIRED: modify this function to add support for the service call
@@ -722,7 +729,7 @@ void svCallIsr(void)
                                 {
                                     psStruct[j].blockedResource = tcb[i].semaphore;
                                 }
-                                psStruct[j].cpuTime = calcCpu(i); // TODO: Implement ping pong calculation from class
+                                psStruct[j].cpuTime = calcCpu(i); // Pass current index value from the tcb, so that it aligns with the buffer
                                 j++;
                             }
                         }

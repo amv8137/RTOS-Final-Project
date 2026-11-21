@@ -38,12 +38,17 @@ static void handlePs(USER_DATA *data)
 {
     uint8_t numTasks;
     uint8_t i;
+    uint32_t kernVal = 0;
+    uint32_t totalTaskPercent = 0;
 
     // Variables to convert data to string
     char pidStr[11];
     char tickStr[11];
     char prioStr[11];
-    char cpuStr[11];
+    char wholeStr[11];
+    char fractionStr[11];
+    char kernWhole[11];
+    char kernFraction[11];
 
     // Array of structs to hold ps data
     PS_DATA psData[MAX_TASKS];
@@ -54,10 +59,11 @@ static void handlePs(USER_DATA *data)
     // Loop through to print data
     for(i = 0; i < numTasks; i++)
     {
-        intToHex(psData[i].pid, pidStr);
+        intToStr(psData[i].pid, pidStr);
         intToStr(psData[i].ticks, tickStr);
         intToStr(psData[i].currentPriority, prioStr);
-        intToStr(psData[i].cpuTime, cpuStr);
+        intToStr(psData[i].cpuTime / 100, wholeStr);
+        intToStr(psData[i].cpuTime % 100, fractionStr);
         putsUart0("PID: ");
         putsUart0(pidStr);
         putsUart0("| Task Name: ");
@@ -89,7 +95,9 @@ static void handlePs(USER_DATA *data)
         }
 
         putsUart0("| CPU % Time: ");
-        putsUart0(cpuStr);
+        putsUart0(wholeStr);
+        putsUart0(".");
+        putsUart0(fractionStr);
 
         // Determine state
         switch(psData[i].state)
@@ -115,6 +123,24 @@ static void handlePs(USER_DATA *data)
         putsUart0(prioStr);
         putsUart0("\r\n");
     }
+
+    // Calculate kernel cpu % time, then convert it to string
+    for(i = 0; i < numTasks; i++)
+    {
+        totalTaskPercent += psData[i].cpuTime;
+    }
+
+    // Subtract total task cpu % time from total percentage to calculate kernel cpu % time
+    kernVal = 10000 - totalTaskPercent;
+
+    intToStr(kernVal / 100, kernWhole);
+    intToStr(kernVal % 100, kernFraction);
+
+    putsUart0("Kernel CPU % Time: ");
+    putsUart0(kernWhole);
+    putsUart0(".");
+    putsUart0(kernFraction);
+    putsUart0("\r\n");
 }
 
 static void handleIpcs(USER_DATA *data)
@@ -190,7 +216,7 @@ static void handlePidof(USER_DATA *data)
 
     if(pid)
     {
-        intToHex(pid, pidVal);
+        intToStr(pid, pidVal);
         putsUart0("PID: ");
         putsUart0(pidVal);
         putsUart0("\r\n");

@@ -49,7 +49,7 @@ typedef struct
     uint32_t ticks;
     char name[16];
     uint8_t blockedResource;
-    uint8_t cpuTime;
+    uint32_t cpuTime;
 } PS_DATA;
 
 //-----------------------------------------------------------------------------
