@@ -324,6 +324,21 @@ static void handleSched(USER_DATA *data)
     }
 }
 
+static void handleBackground(char *name)
+{
+    uint32_t rezzed = taskmanSvcCall(BACKGROUND, 0, name);
+
+    if(rezzed)
+    {
+        putsUart0(name);
+        putsUart0(" running in background\r\n");
+    }
+    else
+    {
+        putsUart0(name);
+        putsUart0(" could not be restarted\r\n");
+    }
+}
 static void handlePidof(USER_DATA *data)
 {
     char pidVal[11]; // Store pid as a string to print
@@ -390,7 +405,7 @@ void shell(void)
         putsUart0("> "); // mimic shell style of clean entries on uart
         getsUart0(&data);
 
-        // Ok heres my way of handling the '&' in proc name & command, basically if its detected we strip it and turn a flag on for running in the background
+        // If '&' detected we strip it and turn a flag on for running in the background
         bool background = false;
         uint8_t i = 0;
         while (data.buffer[i] != '\0')
@@ -413,7 +428,7 @@ void shell(void)
         {
             if (data.fieldCount >= 1)
             {
-                // TODO: runBackground(getFieldString(&data,0));
+                handleBackground(getFieldString(&data,0));
                 valid = true;
             }
         }

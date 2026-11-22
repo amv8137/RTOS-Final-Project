@@ -207,7 +207,7 @@ uint32_t getPid(uint32_t name)
 
     for(i = 0; i < MAX_TASKS; i++)
     {
-        // Make sure we skip invalid tasks, and compare
+        // Make sure we skip invalid tasks, and compare names
         if(!(tcb[i].state == STATE_INVALID) && stringComp( tcb[i].name,(char *)name))
         {
             pid = (uint32_t)tcb[i].pid; // Found it, set it to R0 to return value
@@ -215,6 +215,55 @@ uint32_t getPid(uint32_t name)
         }
     }
     return pid;
+}
+
+uint32_t rezTask(uint32_t pid)
+{
+    uint8_t i;
+    uint32_t rezSuccessful = 0;
+
+    // Search for matching pid
+    for(i = 0; i < MAX_TASKS; i++)
+    {
+        if((uint32_t)tcb[i].pid == pid && tcb[i].state == STATE_KILLED)
+        {
+            // Attempt to malloc using stored tcb stack size, and pid
+           void *bottomOfStack = malloc_from_local(tcb[i].stackSize, pid);
+
+           // Check if malloc was succesful and bring task back to life
+           if(bottomOfStack != 0)
+           {
+               tcb[i].state = STATE_READY;
+               tcb[i].currentPriority = tcb[i].priority;
+
+               // Calculate top of stack by adding rounded blocks in bytes to stackBase then cast to a pointer
+               // for pointer math
+               uint32_t *topOfStack = (uint32_t *)((uint32_t)bottomOfStack + (((tcb[i].stackSize + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE));
+
+               // Preload the 16 registers, order matters xPSR, PC, LR, R12, R3-0, R11-4
+               topOfStack--;
+               *topOfStack = 0x01000000; // xPSR, thumb bit enabled
+               topOfStack--;
+               *topOfStack = pid; // PC, cast function address as a uint32 to store address in PC
+
+               // LR and R12 - R0, these are don't cares
+               uint8_t j;
+               for(j = 0; j < 14; j++)
+               {
+                   topOfStack--;
+                   *topOfStack = 0x0;
+               }
+               tcb[i].sp = (void *) topOfStack; // Save current sp after preload
+
+               // Set SRD bits based on Allocated space
+               addSramAccessWindow(&tcb[i].srd, bottomOfStack, tcb[i].stackSize);
+
+               // Restart was successful
+               rezSuccessful = 1;
+           }
+        }
+    }
+    return rezSuccessful;
 }
 
 //-----------------------------------------------------------------------------
@@ -412,8 +461,8 @@ bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackByt
     return ok;
 }
 
-// REQUIRED: modify this function to kill a thread
-// REQUIRED: free memory, remove any pending semaphore waiting,
+// DONE: modify this function to kill a thread
+// DONE: free memory, remove any pending semaphore waiting,
 //           unlock any mutexes, mark state as killed
 void killThread(_fn fn)
 {
@@ -424,6 +473,8 @@ void killThread(_fn fn)
 // REQUIRED: modify this function to restart a thread, including creating a stack
 void restartThread(_fn fn)
 {
+    // Svc call to restart a thread, turn the fn into the pid value by casting it as a uint32_t
+    taskmanSvcCall(BACKGROUND, (uint32_t)fn, 0);
 }
 
 // REQUIRED: modify this function to set a thread priority
@@ -779,8 +830,25 @@ void svCallIsr(void)
                         currStack[0] = killTask(pidFound);
                     }
                     break;
-                case BACKGROUND: // TODO: fill in with resumeThread and createThread to bring a task to life
+                case BACKGROUND:
+                    // A restart was requested from a pid value being sent
+                    if(currStack[1])
+                    {
+                        currStack[0] = rezTask(currStack[1]);
+                    }
+                    else // A run in background was requested from shell
+                    {
+                        pidFound = getPid(currStack[2]);
 
+                        // Returns back 0 if pid was not found
+                        currStack[0] = pidFound;
+
+                        // Check if pid is good and returns if task was restarted properly
+                        if(pidFound)
+                        {
+                            currStack[0] = rezTask(pidFound);
+                        }
+                    }
                     break;
             }
             break;
