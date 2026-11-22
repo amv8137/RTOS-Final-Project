@@ -112,7 +112,8 @@ taskmanSvcCall:
 	SVC #7
 	BX LR
 
-	; uint8_t sysinfoSvcCall(int8_t subcommand, void *structAdd), svc call to copy data from the tcb to be printed
+	; uint8_t sysinfoSvcCall(int8_t subcommand, void *struct1Add, void *struct2Add), svc call to copy data from the tcb to be printed, added second struct for when ipcs is called
+	; (struct1: mutex or ps, struct2: semaphore)
 sysinfoSvcCall:
 	SVC #8
 	BX LR

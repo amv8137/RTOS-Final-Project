@@ -54,7 +54,7 @@ static void handlePs(USER_DATA *data)
     PS_DATA psData[MAX_TASKS];
 
     // Svc Call to get data
-    numTasks = sysinfoSvcCall(PS, psData);
+    numTasks = sysinfoSvcCall(PS, psData, 0);
 
     // Loop through to print data
     for(i = 0; i < numTasks; i++)
@@ -145,6 +145,88 @@ static void handlePs(USER_DATA *data)
 
 static void handleIpcs(USER_DATA *data)
 {
+    uint8_t i;
+    uint8_t j;
+    char cntStr[11];
+
+    // Declarations for ipcs structs
+    MUTEX_INFO mutexInfo[MAX_MUTEXES];
+    SEMAPHORE_INFO semaphoreInfo[MAX_SEMAPHORES];
+
+    // Svc call to get data
+    sysinfoSvcCall(IPCS, mutexInfo, semaphoreInfo);
+
+    // Print out MUTEX data
+    for(i = 0; i < MAX_MUTEXES; i++)
+    {
+        // Resource Name
+        switch(mutexInfo[i].mutex)
+        {
+            // More cases can be added if someone wants to add more resources
+            case 0: // recource
+                putsUart0("Mutex: resource ");
+                break;
+        }
+
+        // Locked status, lockedBy and waiting tasks
+        if(mutexInfo[i].lockedStatus)
+        {
+            putsUart0("| Resource LOCKED by: ");
+            putsUart0(mutexInfo[i].lockedBy);
+            putsUart0("| Waiting tasks: ");
+
+            // Print out waiting tasks
+            for(j = 0; j < mutexInfo[i].queueSize; j++)
+            {
+                putsUart0(mutexInfo[i].waiting[j]);
+            }
+        }
+        else
+        {
+            putsUart0("| Resource UNLOCKED ");
+        }
+
+        putsUart0("\r\n");
+    }
+
+    // Print out SEMAPHORE data
+    for(i = 0; i < MAX_SEMAPHORES; i++)
+    {
+        // Count conversion
+        intToStr(semaphoreInfo[i].count, cntStr);
+
+        // Resource name
+        switch(semaphoreInfo[i].semaphore)
+        {
+            // More cases can be added if someone wants to add more resources
+            case 0: // keyPressed
+                putsUart0("Semaphore: keyPressed ");
+                break;
+            case 1: // keyReleased
+                putsUart0("Semaphore: keyReleased ");
+                break;
+            case 2: // flashReq
+                putsUart0("Semaphore: flashReq ");
+                break;
+        }
+
+        putsUart0("| Count: ");
+        putsUart0(cntStr);
+
+        // If we have someone waiting, print whose waiting
+        if(semaphoreInfo[i].queueSize)
+        {
+            putsUart0("| Waiting tasks: ");
+
+            // Print out waiting tasks
+            for(j = 0; j < semaphoreInfo[i].queueSize; j++)
+            {
+                putsUart0(semaphoreInfo[i].waiting[j]);
+            }
+        }
+
+        putsUart0("\r\n");
+    }
 }
 
 static void handleKill(USER_DATA *data)

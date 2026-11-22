@@ -485,6 +485,7 @@ void svCallIsr(void)
     uint8_t unlockMe;
     uint8_t i;
     uint8_t j;
+    uint8_t n;
 
     // Store which semaphore we are using
     uint8_t currSema;
@@ -494,6 +495,8 @@ void svCallIsr(void)
 
     // Pointer to write to our structs that pass data from the tcb (PS and IPCS)
     PS_DATA *psStruct;
+    MUTEX_INFO *mutexStruct;
+    SEMAPHORE_INFO *semaStruct;
 
     // Malloc and free variable(s)
     uint32_t pidOrSize;
@@ -712,7 +715,7 @@ void svCallIsr(void)
                                 psStruct[j].ticks = tcb[i].ticks;
 
                                 // Fill in thread name
-                                uint8_t n = 0;
+                                n = 0;
                                 while(tcb[i].name[n] != '\0' && n < 15) // 15 characters + '\0'
                                 {
                                     psStruct[j].name[n] = tcb[i].name[n];
@@ -739,6 +742,68 @@ void svCallIsr(void)
 
                         break;
                     case IPCS:
+                        // Set pointers to passed structs, one for mutex one for semaphore
+                        mutexStruct = (void *) currStack[1];
+                        semaStruct = (void *) currStack[2];
+
+                        // Fill in MUTEX info
+                        for(i = 0; i < MAX_MUTEXES; i++)
+                        {
+                            mutexStruct[i].mutex = i; // I'll use this to print correct mutex name
+                            mutexStruct[i].lockedStatus = mutexes[i].lock;
+
+                            if(mutexStruct[i].lockedStatus)
+                            {
+                                // Fill in lockedBy's thread name
+                                n = 0;
+                                while(tcb[mutexes[i].lockedBy].name[n] != '\0' && n < 15) // 15 characters + '\0'
+                                {
+                                    mutexStruct[i].lockedBy[n] = tcb[mutexes[i].lockedBy].name[n];
+                                    n++;
+                                }
+
+                                mutexStruct[i].lockedBy[n] = '\0';
+                            }
+
+                            // Fill queue names that are waiting, if queue size is 0 nothing is printed
+                            for(j = 0; j < mutexes[i].queueSize; j++)
+                            {
+                                // Fill in thread names found in the queue
+                                n = 0;
+                                while(tcb[mutexes[i].processQueue[j]].name[n] != '\0' && n < 15) // 15 characters + '\0'
+                                {
+                                    mutexStruct[i].waiting[j][n] = tcb[mutexes[i].processQueue[j]].name[n];
+                                    n++;
+                                }
+
+                                mutexStruct[i].waiting[j][n] = '\0';
+                            }
+
+                            mutexStruct[i].queueSize = mutexes[i].queueSize; // Helps with printing right amount for who is waiting
+                        }
+
+                        // Fill in SEMAPHORE info
+                        for(i = 0; i < MAX_SEMAPHORES; i++)
+                        {
+                            semaStruct[i].semaphore = i; // Same as mutex, we'll record the index value here to print correct name
+                            semaStruct[i].count = semaphores[i].count;
+
+                            // Fill queue names of waiting tasks, if queue size is 0 nothing is printed
+                            for(j = 0; j < semaphores[i].queueSize; j++)
+                            {
+                                // Fill in thread names found in the queue
+                                n = 0;
+                                while(tcb[semaphores[i].processQueue[j]].name[n] != '\0' && n < 15) // 15 characters + '\0'
+                                {
+                                    semaStruct[i].waiting[j][n] = tcb[semaphores[i].processQueue[j]].name[n];
+                                    n++;
+                                }
+
+                                semaStruct[i].waiting[j][n] = '\0';
+                            }
+
+                            semaStruct[i].queueSize = semaphores[i].queueSize; // Helps with printing right amount for who is waiting
+                        }
                         break;
                 }
                 break;

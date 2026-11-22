@@ -52,6 +52,24 @@ typedef struct
     uint32_t cpuTime;
 } PS_DATA;
 
+// IPCS Structs (Mutex/Semaphore)
+typedef struct
+{
+    uint8_t mutex;
+    bool lockedStatus;
+    char lockedBy[16];
+    char waiting[MAX_MUTEX_QUEUE_SIZE][16];
+    uint8_t queueSize;
+} MUTEX_INFO;
+
+typedef struct
+{
+    uint8_t semaphore;
+    uint8_t count;
+    char waiting[MAX_SEMAPHORE_QUEUE_SIZE][16];
+    uint8_t queueSize;
+} SEMAPHORE_INFO;
+
 //-----------------------------------------------------------------------------
 // Subroutines
 //-----------------------------------------------------------------------------

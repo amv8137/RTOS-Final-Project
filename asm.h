@@ -55,7 +55,7 @@ void waitSvcCall(int8_t semaphore);
 void postSvcCall(int8_t semaphore);
 void sysconSvcCall(int8_t subcommand, bool on); // Sub commands are: reboot, sched, pi, preempt
 uint32_t taskmanSvcCall(int8_t subcommand, uint32_t pid, char *name); // Sub commands are: kill, pidof, run in background
-uint8_t sysinfoSvcCall(int8_t subcommand, void *structAdd); // Sub commands are: ps, ipcs (returns how many tasks we recorded)
+uint8_t sysinfoSvcCall(int8_t subcommand, void *struct1Add, void *struct2Add); // Sub commands are: ps, ipcs (returns how many tasks we recorded for ps)
 void * memSvcCall(int8_t subcommand, uint32_t size_in_bytes); // Malloc and free
 
 // pendSv assembly functions
