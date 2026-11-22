@@ -266,6 +266,11 @@ uint32_t rezTask(uint32_t pid)
     return rezSuccessful;
 }
 
+// I need this to pass the pid that caused a fault to the fault handler
+uint32_t currentPid(void)
+{
+    return (uint32_t)tcb[taskCurrent].pid;
+}
 //-----------------------------------------------------------------------------
 // Subroutines
 //-----------------------------------------------------------------------------
@@ -365,7 +370,7 @@ uint8_t rtosScheduler(void)
     return 0; // We should not get here, something went wrong
 }
 
-// REQUIRED: modify this function to start the operating system
+// DONE: modify this function to start the operating system
 // by calling scheduler, set srd bits, setting PSP, ASP bit, call fn with fn add in R0
 // fn set TMPL bit, and PC <= fn
 // said in class that we need void initFaultHandlers(void); here
@@ -374,14 +379,13 @@ void startRtos(void)
     initFaultHandlers(); // Enable faults
     taskCurrent = rtosScheduler(); // Pick next task
     startTime = getTime();
-    // TODO: set up srd bits with MPU implementation (apply sram access) here
-
+    applySramAccessMask(tcb[taskCurrent].srd); // Apply srd bits for current task before we go into unprivileged
     setPsp((uint32_t)tcb[taskCurrent].sp); // Set psp based on current tasks stack pointer
     setAsp();
     loadTask((uint32_t)tcb[taskCurrent].pid); // Load function address into R0 and branch to it
 }
 
-// REQUIRED:
+// DONE:
 // add task if room in task list (Done)
 // store the thread name (Done)
 // allocate stack space and store top of stack in sp (Done)
@@ -467,21 +471,21 @@ bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackByt
 void killThread(_fn fn)
 {
     // Svc call to kill thread
-    taskmanSvcCall(KILL,(uint32_t)fn, 0);
+    taskmanSvcCall(KILL,(uint32_t)fn, 0); // svc #7
 }
 
 // DONE: modify this function to restart a thread, including creating a stack
 void restartThread(_fn fn)
 {
     // Svc call to restart a thread, turn the fn into the pid value by casting it as a uint32_t
-    taskmanSvcCall(BACKGROUND, (uint32_t)fn, 0);
+    taskmanSvcCall(BACKGROUND, (uint32_t)fn, 0); // svc #7
 }
 
 // DONE: modify this function to set a thread priority
 void setThreadPriority(_fn fn, uint8_t priority)
 {
     // Svc call to set thread priority
-    setPrioSvcCall((uint32_t) fn, priority);
+    setPrioSvcCall((uint32_t) fn, priority); // svc #10
 }
 
 // DONE: modify this function to yield execution back to scheduler using pendsv
@@ -521,8 +525,8 @@ void unlock(int8_t mutex)
     unlockSvcCall(mutex); // svc #3, pass mutex value to R0
 }
 
-// REQUIRED: modify this function to add support for the system timer
-// REQUIRED: in preemptive code, add code to request task switch
+// DONE: modify this function to add support for the system timer
+// DONE: in preemptive code, add code to request task switch
 void systickIsr(void)
 {
     // Traverse the tcb looking for delayed states
@@ -567,6 +571,7 @@ void systickIsr(void)
         startTime = getTime();
     }
 
+    // Update delayed threads tick counter, and wake up when ticks reach 0
     for(i = 0; i < MAX_TASKS; i++)
     {
         if((tcb[i].state == STATE_DELAYED) && (tcb[i].ticks > 0))
@@ -578,9 +583,16 @@ void systickIsr(void)
             }
         }
     }
+
+    // If preempt is on, request a pendsv
+    if (preemption)
+    {
+        // PendSV pending, exception for context switching
+        NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
+    }
 }
 
-// REQUIRED: in coop and preemptive, modify this function to add support for task switching
+// DONE: in coop and preemptive, modify this function to add support for task switching
 void pendSvIsr(void)
 {
     // We need to store current tasks elapsed time here
@@ -603,7 +615,8 @@ void pendSvIsr(void)
     // Call the Scheduler
     taskCurrent = rtosScheduler();
 
-    // TODO: RESTORE SRD BITS
+    // Restore SRD bits
+    applySramAccessMask(tcb[taskCurrent].srd);
 
     // Restore PSP, and then pop registers
     swPop(tcb[taskCurrent].sp);
@@ -612,8 +625,8 @@ void pendSvIsr(void)
     startTime = getTime();
 }
 
-// REQUIRED: modify this function to add support for the service call
-// REQUIRED: in preemptive code, add code to handle synchronization primitives
+// DONE: modify this function to add support for the service call
+// DONE: in preemptive code, add code to handle synchronization primitives (mutex/semaphores)
 void svCallIsr(void)
 {
     // Get PSP (treat as pointer)
@@ -642,6 +655,7 @@ void svCallIsr(void)
 
     // Malloc and free variable(s)
     uint32_t pidOrSize;
+    void *bottomOfStack; // Address that malloc returns
 
     // Pkill variable to help see if a pid was found before killing it
     uint32_t pidFound;
@@ -978,7 +992,17 @@ void svCallIsr(void)
                 switch(subcommand)
                 {
                     case MALLOC:
-                        currStack[0] = (uint32_t)malloc_from_local(pidOrSize, (uint32_t)tcb[taskCurrent].pid);
+                        // Get address from malloc
+                        bottomOfStack = malloc_from_local(pidOrSize, (uint32_t)tcb[taskCurrent].pid);
+
+                        // If address is valid, set access window and apply mask
+                        if(bottomOfStack != 0)
+                        {
+                            addSramAccessWindow(&tcb[taskCurrent].srd, bottomOfStack, pidOrSize);
+                            applySramAccessMask(tcb[taskCurrent].srd);
+                        }
+
+                        currStack[0] = (uint32_t)bottomOfStack;
                         break;
                     case FREE:
                         free_to_local(pidOrSize);

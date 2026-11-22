@@ -397,7 +397,7 @@ static const COMMAND commandTable[] =
 // Subroutines
 //-----------------------------------------------------------------------------
 
-// REQUIRED: add processing for the shell commands through the UART here
+// DONE: add processing for the shell commands through the UART here
 void shell(void)
 {
     USER_DATA data;

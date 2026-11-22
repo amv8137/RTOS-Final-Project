@@ -21,7 +21,7 @@
 #include "tasks.h"
 #include "mm.h"
 
-// Done: Change ports as needed below for your LEDs
+// DONE: Change ports as needed below for your LEDs
 #define BLUE_LED   PORTF,2 // on-board blue LED
 #define RED_LED    PORTC,5 // off-board red LED
 #define ORANGE_LED PORTC,6 // off-board orange LED
@@ -33,7 +33,7 @@
 //-----------------------------------------------------------------------------
 
 // Initialize Hardware
-// REQUIRED: Add initialization for blue, orange, red, green, and yellow LEDs
+// DONE: Add initialization for blue, orange, red, green, and yellow LEDs
 //           Add initialization for 6 pushbuttons
 void initHw(void)
 {

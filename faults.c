@@ -19,12 +19,11 @@
 #include "stringlite.h"
 #include "terminal.h"
 #include "uart0.h"
+#include "kernel.h"
 
 //===================
 // Helper Functions
 //===================
-// TO DO: REMOVE THIS WHEN WE FIGURE OUT HOW TO TIE IT IN
-uint32_t pid = 0;
 
 // Print out for hex values of associated fault flag
 static void helpMePrint(char *reg, uint32_t someVal)
@@ -75,6 +74,7 @@ void initFaultHandlers(void)
 void mpuFaultIsr(void)
 {
     char str[11];
+    uint32_t pid = currentPid();
 
     putsUart0("MPU fault in thread ");
     intToStr(pid, str);
@@ -98,6 +98,11 @@ void mpuFaultIsr(void)
 
     dumpStack();
 
+    // Print indicator
+    putsUart0(" >");
+
+    killTask(pid);
+
     // Clear the MPU fault pending bit and trigger a pendsv ISR call
     NVIC_SYS_HND_CTRL_R &= ~NVIC_SYS_HND_CTRL_MEMP; // pg. 173 bit 13
     NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
@@ -107,6 +112,7 @@ void mpuFaultIsr(void)
 void hardFaultIsr(void)
 {
     char str[11];
+    uint32_t pid = currentPid();
 
     putsUart0("Hard fault in thread ");
     intToStr(pid, str);
@@ -128,6 +134,7 @@ void hardFaultIsr(void)
 void busFaultIsr(void)
 {
     char str[11];
+    uint32_t pid = currentPid();
 
     putsUart0("Bus fault in thread ");
     intToStr(pid, str);
@@ -141,6 +148,7 @@ void busFaultIsr(void)
 void usageFaultIsr(void)
 {
     char str[11];
+    uint32_t pid = currentPid();
 
     putsUart0("Usage fault in thread ");
     intToStr(pid, str);

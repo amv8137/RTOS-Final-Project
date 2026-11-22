@@ -96,4 +96,10 @@ void systickIsr(void);
 void pendSvIsr(void);
 void svCallIsr(void);
 
+// Returns current pid
+uint32_t currentPid(void);
+
+// Added this to kill a task when mpu fault happens
+uint32_t killTask(uint32_t pid);
+
 #endif

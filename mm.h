@@ -74,5 +74,10 @@ void free_to_local(uint32_t pid);
 // Added subroutines from Mini
 uint64_t createNoSramAccessMask(void);
 void addSramAccessWindow(uint64_t *srdBitMask, uint32_t *baseAdd, uint32_t size_in_bytes);
-
+void setBackgroundRule(void);
+void allowFlashAccess(void);
+void allowPeripheralAccess(void);
+void setupSramAccess(void);
+void applySramAccessMask(uint64_t srdBitMask);
+void enableMpu(void);
 #endif

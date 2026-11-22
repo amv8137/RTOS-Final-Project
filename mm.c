@@ -31,7 +31,7 @@ HEAP_BLOCK allocTable[NUM_BLOCKS];
 // DONE: modify cmd file or add #pragma DATA_SECTION to allocate memory for stack
 // I modified the cmd file (lie and cheat)
 
-// Done: add code to initialize the memory manager
+// DONE: add code to initialize the memory manager
 // Zero every block
 void initMemoryManager(void)
 {
@@ -45,10 +45,11 @@ void initMemoryManager(void)
     }
 }
 
-// REQUIRED: add your malloc code here and update the SRD bits for the current thread
+// DONE: add your malloc code here and update the SRD bits for the current thread
 // With one caveat, we will use other functions for the SRD bits
 void * malloc_from_heap(uint32_t size_in_bytes)
 {
+    // Svc call to return the address we get when mallocing
     return memSvcCall(MALLOC, size_in_bytes);
 }
 
@@ -129,6 +130,83 @@ void addSramAccessWindow(uint64_t *srdBitMask, uint32_t *baseAdd, uint32_t size_
 
 }
 
+// Table 3-6 pg. 130 recommended settings (use for MPUATTR Register)
+// Flash: TEX = 000, S = 0, C = 1, B =0
+// SRAM (internal): TEX = 000, S = 1, C = 1, B = 0
+// Perph: TEX = 000, S = 1, C = 0, B = 1
+
+// Region 0: 4Gib, RW for all, no X, this region covers every possible address
+void setBackgroundRule(void)
+{
+    NVIC_MPU_NUMBER_R = 0; // Pg. 189, write before base
+    NVIC_MPU_BASE_R = 0X00000000;
+    NVIC_MPU_ATTR_R = NVIC_MPU_ATTR_XN | FULL_ACCESS | SIZE_4G | NVIC_MPU_ATTR_ENABLE;
+}
+
+// Region 1: 256Kib of flash, RWX, base address overlaps with region 0 because region 0 covers all
+void allowFlashAccess(void)
+{
+    NVIC_MPU_NUMBER_R = 1;
+    NVIC_MPU_BASE_R = 0X00000000; // Starts at the bottom
+    NVIC_MPU_ATTR_R = FULL_ACCESS | NVIC_MPU_ATTR_CACHEABLE | SIZE_256K | NVIC_MPU_ATTR_ENABLE;
+}
+
+// Region 2: 64MiB of peripherals and bit banding, full access
+void allowPeripheralAccess(void)
+{
+    NVIC_MPU_NUMBER_R = 2;
+    NVIC_MPU_BASE_R = 0X40000000;
+    NVIC_MPU_ATTR_R = NVIC_MPU_ATTR_XN | FULL_ACCESS | NVIC_MPU_ATTR_SHAREABLE | NVIC_MPU_ATTR_BUFFRABLE | SIZE_64M | NVIC_MPU_ATTR_ENABLE;
+}
+
+
+// Region 3-6: 4x 8KiB = 32 KiB of SRAM, Privileged RW, unprivileged no access, no X
+void setupSramAccess(void)
+{
+    NVIC_MPU_NUMBER_R = 3;
+    NVIC_MPU_BASE_R = SRAM_BASE;
+    NVIC_MPU_ATTR_R = NVIC_MPU_ATTR_XN | PRIV_RW_UNPRIV_NOACC | NVIC_MPU_ATTR_SHAREABLE | NVIC_MPU_ATTR_CACHEABLE | NVIC_MPU_ATTR_SRD_M | SIZE_8K | NVIC_MPU_ATTR_ENABLE;
+
+    NVIC_MPU_NUMBER_R = 4;
+    NVIC_MPU_BASE_R = SRAM_BASE + 0x2000;
+    NVIC_MPU_ATTR_R = NVIC_MPU_ATTR_XN | PRIV_RW_UNPRIV_NOACC | NVIC_MPU_ATTR_SHAREABLE | NVIC_MPU_ATTR_CACHEABLE | NVIC_MPU_ATTR_SRD_M | SIZE_8K | NVIC_MPU_ATTR_ENABLE;
+
+    NVIC_MPU_NUMBER_R = 5;
+    NVIC_MPU_BASE_R = SRAM_BASE + 0x4000;
+    NVIC_MPU_ATTR_R = NVIC_MPU_ATTR_XN | PRIV_RW_UNPRIV_NOACC | NVIC_MPU_ATTR_SHAREABLE | NVIC_MPU_ATTR_CACHEABLE | NVIC_MPU_ATTR_SRD_M | SIZE_8K | NVIC_MPU_ATTR_ENABLE;
+
+    NVIC_MPU_NUMBER_R = 6;
+    NVIC_MPU_BASE_R = SRAM_BASE + 0x6000;
+    NVIC_MPU_ATTR_R = NVIC_MPU_ATTR_XN | PRIV_RW_UNPRIV_NOACC | NVIC_MPU_ATTR_SHAREABLE | NVIC_MPU_ATTR_CACHEABLE | NVIC_MPU_ATTR_SRD_M | SIZE_8K | NVIC_MPU_ATTR_ENABLE;
+ }
+
+// Applies the SRD bits to the MPU regions. This function will only be called in privileged mode.
+void applySramAccessMask(uint64_t srdBitMask)
+{
+    uint8_t i;
+    uint32_t srd;
+
+    // Step through srdBitMask shifting it to get through all regions and allow access to Region 0 rules
+    for (i = 0; i < SRAM_REGIONS; i++)
+    {
+        // Shift current region's 8 bits down and keep only the lowest 8 bits
+        srd = (srdBitMask >> (i * 8)) & 0xFF;
+        NVIC_MPU_NUMBER_R =  SRAM_BEGINNING + i;
+        // Clear SRD and shift SRD bits to correct spot, bits 15:8
+        NVIC_MPU_ATTR_R = (NVIC_MPU_ATTR_R & ~NVIC_MPU_ATTR_SRD_M) | (srd << 8);
+    }
+
+    // We might be making changes after the MPU is enabled, lets put a barrier
+    mpuBarrier();
+}
+
+// Enable the mpu and run the barrier suggested on pg. 127
+void enableMpu(void)
+{
+    NVIC_MPU_CTRL_R = NVIC_MPU_CTRL_ENABLE;
+    mpuBarrier();
+}
+
 // Malloc logic to be used by createThread during startup, and to be called by a svc call during runtime
 void * malloc_from_local(uint32_t size_in_bytes, uint32_t pid)
 {
@@ -196,9 +274,15 @@ void free_to_local(uint32_t pid)
         }
     }
 }
-// REQUIRED: initialize MPU here
+
+// Done: initialize MPU here
 void initMpu(void)
 {
-    // REQUIRED: call your MPU functions here
+    // MPU Setup, background, flash, peripherals, SRAM regions then enable MPU
+    setBackgroundRule();
+    allowFlashAccess();
+    allowPeripheralAccess();
+    setupSramAccess();
+    enableMpu();
 }
 
