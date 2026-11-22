@@ -21,7 +21,8 @@
 // Svc #7
 #define KILL 0
 #define PIDOF 1
-#define BACKGROUND 2
+#define PKILL 2
+#define BACKGROUND 3
 
 // Svc #8
 #define PS 0
@@ -54,7 +55,7 @@ void unlockSvcCall(int8_t mutex);
 void waitSvcCall(int8_t semaphore);
 void postSvcCall(int8_t semaphore);
 void sysconSvcCall(int8_t subcommand, bool on); // Sub commands are: reboot, sched, pi, preempt
-uint32_t taskmanSvcCall(int8_t subcommand, uint32_t pid, char *name); // Sub commands are: kill, pidof, run in background
+uint32_t taskmanSvcCall(int8_t subcommand, uint32_t pid, char *name); // Sub commands are: kill, pidof, pkill, run in background
 uint8_t sysinfoSvcCall(int8_t subcommand, void *struct1Add, void *struct2Add); // Sub commands are: ps, ipcs (returns how many tasks we recorded for ps)
 void * memSvcCall(int8_t subcommand, uint32_t size_in_bytes); // Malloc and free
 

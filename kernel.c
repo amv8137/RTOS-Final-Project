@@ -95,7 +95,7 @@ struct _tcb
 } tcb[MAX_TASKS];
 
 //-----------------------------------------------------------------------------
-// Subroutines
+// Additional Subroutines
 //-----------------------------------------------------------------------------
 
 // Get time function
@@ -131,6 +131,95 @@ uint32_t calcCpu(uint8_t index)
     }
     return ratio;
 }
+
+// Kill and Pid functions, I seperated these so that when pkill is called it can use these functions as well
+// without doing additional service calls
+
+uint32_t killTask(uint32_t pid)
+{
+    uint8_t i;
+    uint8_t j;
+    uint8_t m;
+    uint32_t killed = 0;
+
+    for(i = 0; i < MAX_TASKS; i++)
+    {
+        // Find PID in TCB
+        if((uint32_t)tcb[i].pid == pid && !(stringComp(tcb[i].name, "idle")))
+        {
+            // Check if blocked by a mutex
+            if(tcb[i].state == STATE_BLOCKED_MUTEX)
+            {
+                // Remove from list, using tcb[i].mutex to find the correct resource we are blocked by
+                for(j = 0; j < mutexes[tcb[i].mutex].queueSize; j++)
+                {
+                    // Does this match the tcb index of our task?
+                    if(mutexes[tcb[i].mutex].processQueue[j] == i)
+                    {
+                        // Age list, this will remove the task from queue, we need to stop before end of list otherwise we go past our actual queue
+                        for(m = j; m < mutexes[tcb[i].mutex].queueSize - 1; m++)
+                        {
+                            mutexes[tcb[i].mutex].processQueue[m] = mutexes[tcb[i].mutex].processQueue[m + 1];
+                        }
+
+                        // Decrement the queue size
+                        mutexes[tcb[i].mutex].queueSize--;
+                        break;
+                    }
+                }
+            }
+
+                // Check if blocked by a semaphore
+                else if(tcb[i].state == STATE_BLOCKED_SEMAPHORE)
+                {
+                    // Remove from list, using tcb[i].semaphore to find the correct resource we are blocked by
+                    for(j = 0; j < semaphores[tcb[i].semaphore].queueSize; j++)
+                    {
+                        // Does this match the tcb index of our task?
+                        if(semaphores[tcb[i].semaphore].processQueue[j] == i)
+                        {
+                            // Age list, this will remove the task from queue, we need to stop before end of list otherwise we go past our actual queue
+                            for(m = j; m < semaphores[tcb[i].semaphore].queueSize - 1; m++)
+                            {
+                                semaphores[tcb[i].semaphore].processQueue[m] = semaphores[tcb[i].semaphore].processQueue[m + 1];
+                            }
+
+                            // Decrement the queue size
+                            semaphores[tcb[i].semaphore].queueSize--;
+                            break;
+                        }
+                    }
+
+            }
+
+            tcb[i].state = STATE_KILLED; // Change State
+            free_to_local((uint32_t)tcb[i].pid); // Free up allocated memory
+            killed = 1; // I added this boolean so that if the user enters the pid of idle, or a bad pid, we can print that out
+        }
+    }
+    return killed;
+}
+
+uint32_t getPid(uint32_t name)
+{
+    uint32_t pid = 0;
+    uint8_t i;
+
+    for(i = 0; i < MAX_TASKS; i++)
+    {
+        // Make sure we skip invalid tasks, and compare
+        if(!(tcb[i].state == STATE_INVALID) && stringComp( tcb[i].name,(char *)name))
+        {
+            pid = (uint32_t)tcb[i].pid; // Found it, set it to R0 to return value
+            break;
+        }
+    }
+    return pid;
+}
+
+//-----------------------------------------------------------------------------
+// Subroutines
+//-----------------------------------------------------------------------------
 
 bool initMutex(uint8_t mutex)
 {
@@ -501,6 +590,9 @@ void svCallIsr(void)
     // Malloc and free variable(s)
     uint32_t pidOrSize;
 
+    // Pkill variable to help see if a pid was found before killing it
+    uint32_t pidFound;
+
     // Case statement to distinguish which service call was requested
     switch (svcNum)
     {
@@ -667,28 +759,23 @@ void svCallIsr(void)
             switch(subcommand)
             {
                 case KILL:
-                    for(i = 0; i < MAX_TASKS; i++)
-                    {
-                        // Find PID in TCB
-                        if((uint32_t)tcb[i].pid == currStack[1])
-                        {
-                            tcb[i].state = STATE_KILLED;
-                            free_to_local((uint32_t)tcb[i].pid);
-                        }
-                    }
+                    // Call kill function by passing pid
+                    currStack[0] = killTask(currStack[1]);
                     break;
                 case PIDOF:
                     // Set currStack to 0, if no task by the given name was found
-                    currStack[0] = 0;
-                    for(i = 0; i < MAX_TASKS; i++)
+                    currStack[0] = getPid(currStack[2]);
+                    break;
+                case PKILL:
+                    // Find pid and kill it, will return 0 if not found
+                    pidFound = getPid(currStack[2]);
+                    if(pidFound)
                     {
-                        // Make sure we skip invalid tasks, and compare
-                        if(!(tcb[i].state == STATE_INVALID) && stringComp( tcb[i].name,(char *)currStack[2]))
-                        {
-                            currStack[0] = (uint32_t)tcb[i].pid; // Found it, set it to R0 to return value
-                            break;
-                        }
+                        killTask(pidFound);
                     }
+
+                    // Send back pid to print properly
+                    currStack[0] = pidFound;
                     break;
                 case BACKGROUND: // TODO: fill in with resumeThread and createThread to bring a task to life
 

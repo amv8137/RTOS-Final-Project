@@ -231,12 +231,44 @@ static void handleIpcs(USER_DATA *data)
 
 static void handleKill(USER_DATA *data)
 {
+    char pidVal[11]; // Store pid as a string to print
     uint32_t pid = (uint32_t) getFieldInteger(data, 1);
+    uint32_t wasKilled = taskmanSvcCall(KILL, pid, 0);
+
+    if(wasKilled)
+    {
+        intToStr(pid, pidVal);
+        putsUart0(pidVal);
+        putsUart0(" killed\r\n");
+    }
+    else
+    {
+        putsUart0("Invalid pid or user attempted to kill idle\r\n");
+    }
+
 }
 
 static void handlePkill(USER_DATA *data)
 {
     char *name = getFieldString(data,1);
+    uint32_t pid = taskmanSvcCall(PKILL, 0, name); // Store pid from svc call return
+
+    if(pid)
+    {
+        if(!stringComp(name, "idle"))
+        {
+            putsUart0(name);
+            putsUart0(" killed\r\n");
+        }
+        else
+        {
+            putsUart0("WARNING: idle cannot be killed\r\n");
+        }
+    }
+    else
+    {
+        putsUart0("Task Name not found\r\n");
+    }
 }
 
 static void handlePi(USER_DATA *data)
