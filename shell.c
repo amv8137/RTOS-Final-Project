@@ -179,6 +179,7 @@ static void handleIpcs(USER_DATA *data)
             for(j = 0; j < mutexInfo[i].queueSize; j++)
             {
                 putsUart0(mutexInfo[i].waiting[j]);
+                putsUart0(" ");
             }
         }
         else
@@ -222,6 +223,7 @@ static void handleIpcs(USER_DATA *data)
             for(j = 0; j < semaphoreInfo[i].queueSize; j++)
             {
                 putsUart0(semaphoreInfo[i].waiting[j]);
+                putsUart0(" ");
             }
         }
 
@@ -243,7 +245,7 @@ static void handleKill(USER_DATA *data)
     }
     else
     {
-        putsUart0("Invalid pid or user attempted to kill idle\r\n");
+        putsUart0("Error:Invalid pid, task is already killed or user attempted to kill idle\r\n");
     }
 
 }
@@ -251,23 +253,23 @@ static void handleKill(USER_DATA *data)
 static void handlePkill(USER_DATA *data)
 {
     char *name = getFieldString(data,1);
-    uint32_t pid = taskmanSvcCall(PKILL, 0, name); // Store pid from svc call return
+    uint32_t taskKilled = taskmanSvcCall(PKILL, 0, name); // Store pid from svc call return
 
-    if(pid)
+    if(!stringComp(name, "idle"))
     {
-        if(!stringComp(name, "idle"))
+        if(taskKilled)
         {
             putsUart0(name);
             putsUart0(" killed\r\n");
         }
         else
         {
-            putsUart0("WARNING: idle cannot be killed\r\n");
+            putsUart0("Task Name not found or task has already been killed\r\n");
         }
     }
     else
     {
-        putsUart0("Task Name not found\r\n");
+        putsUart0("WARNING: idle cannot be killed\r\n");
     }
 }
 

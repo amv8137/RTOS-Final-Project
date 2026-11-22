@@ -144,8 +144,8 @@ uint32_t killTask(uint32_t pid)
 
     for(i = 0; i < MAX_TASKS; i++)
     {
-        // Find PID in TCB
-        if((uint32_t)tcb[i].pid == pid && !(stringComp(tcb[i].name, "idle")))
+        // Find PID in TCB as long as it isn't invalid, idle or already killed
+        if(tcb[i].state != STATE_INVALID && tcb[i].state != STATE_KILLED && !(stringComp(tcb[i].name, "idle")) && (uint32_t)tcb[i].pid == pid)
         {
             // Check if blocked by a mutex
             if(tcb[i].state == STATE_BLOCKED_MUTEX)
@@ -169,26 +169,26 @@ uint32_t killTask(uint32_t pid)
                 }
             }
 
-                // Check if blocked by a semaphore
-                else if(tcb[i].state == STATE_BLOCKED_SEMAPHORE)
+            // Check if blocked by a semaphore
+            else if(tcb[i].state == STATE_BLOCKED_SEMAPHORE)
+            {
+                // Remove from list, using tcb[i].semaphore to find the correct resource we are blocked by
+                for(j = 0; j < semaphores[tcb[i].semaphore].queueSize; j++)
                 {
-                    // Remove from list, using tcb[i].semaphore to find the correct resource we are blocked by
-                    for(j = 0; j < semaphores[tcb[i].semaphore].queueSize; j++)
+                    // Does this match the tcb index of our task?
+                    if(semaphores[tcb[i].semaphore].processQueue[j] == i)
                     {
-                        // Does this match the tcb index of our task?
-                        if(semaphores[tcb[i].semaphore].processQueue[j] == i)
+                        // Age list, this will remove the task from queue, we need to stop before end of list otherwise we go past our actual queue
+                        for(m = j; m < semaphores[tcb[i].semaphore].queueSize - 1; m++)
                         {
-                            // Age list, this will remove the task from queue, we need to stop before end of list otherwise we go past our actual queue
-                            for(m = j; m < semaphores[tcb[i].semaphore].queueSize - 1; m++)
-                            {
-                                semaphores[tcb[i].semaphore].processQueue[m] = semaphores[tcb[i].semaphore].processQueue[m + 1];
-                            }
-
-                            // Decrement the queue size
-                            semaphores[tcb[i].semaphore].queueSize--;
-                            break;
+                            semaphores[tcb[i].semaphore].processQueue[m] = semaphores[tcb[i].semaphore].processQueue[m + 1];
                         }
+
+                        // Decrement the queue size
+                        semaphores[tcb[i].semaphore].queueSize--;
+                        break;
                     }
+                }
 
             }
 
@@ -769,13 +769,15 @@ void svCallIsr(void)
                 case PKILL:
                     // Find pid and kill it, will return 0 if not found
                     pidFound = getPid(currStack[2]);
+
+                    // Returns back 0 if pid was not found
+                    currStack[0] = pidFound;
+
+                    // Check if pid is good and returns if task was killed properly
                     if(pidFound)
                     {
-                        killTask(pidFound);
+                        currStack[0] = killTask(pidFound);
                     }
-
-                    // Send back pid to print properly
-                    currStack[0] = pidFound;
                     break;
                 case BACKGROUND: // TODO: fill in with resumeThread and createThread to bring a task to life
 
