@@ -57,7 +57,8 @@ void postSvcCall(int8_t semaphore);
 void sysconSvcCall(int8_t subcommand, bool on); // Sub commands are: reboot, sched, pi, preempt
 uint32_t taskmanSvcCall(int8_t subcommand, uint32_t pid, char *name); // Sub commands are: kill, pidof, pkill, run in background
 uint8_t sysinfoSvcCall(int8_t subcommand, void *struct1Add, void *struct2Add); // Sub commands are: ps, ipcs (returns how many tasks we recorded for ps)
-void * memSvcCall(int8_t subcommand, uint32_t size_in_bytes); // Malloc and free
+void * memSvcCall(int8_t subcommand, uint32_t size_in_bytes); // Subcommands are: malloc and free
+void setPrioSvcCall(uint32_t pid, uint8_t prio); // Handle changing a tasks priority (currently only used with pb4)
 
 // pendSv assembly functions
 void *swPush(void); // Push R4-R11 (store)

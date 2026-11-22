@@ -22,6 +22,7 @@
 	.def taskmanSvcCall
 	.def sysinfoSvcCall
 	.def memSvcCall
+	.def setPrioSvcCall
 	.def swPush
 	.def swPop
 
@@ -121,6 +122,11 @@ sysinfoSvcCall:
 	; void * memSvcCall(int8_t subcommand, uint32_t size_in_bytes), used for free and malloc
 memSvcCall:
 	SVC #9
+	BX LR
+
+	; void setPrioSvcCall(uint32_t pid, uint8_t prio), svc call for changing thread priority, only used in pb4
+setPrioSvcCall:
+	SVC #10
 	BX LR
 
 	; void *swPush(void), store R4-11 to top of psp stack of current task

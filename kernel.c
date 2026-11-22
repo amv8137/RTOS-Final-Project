@@ -470,16 +470,18 @@ void killThread(_fn fn)
     taskmanSvcCall(KILL,(uint32_t)fn, 0);
 }
 
-// REQUIRED: modify this function to restart a thread, including creating a stack
+// DONE: modify this function to restart a thread, including creating a stack
 void restartThread(_fn fn)
 {
     // Svc call to restart a thread, turn the fn into the pid value by casting it as a uint32_t
     taskmanSvcCall(BACKGROUND, (uint32_t)fn, 0);
 }
 
-// REQUIRED: modify this function to set a thread priority
+// DONE: modify this function to set a thread priority
 void setThreadPriority(_fn fn, uint8_t priority)
 {
+    // Svc call to set thread priority
+    setPrioSvcCall((uint32_t) fn, priority);
 }
 
 // DONE: modify this function to yield execution back to scheduler using pendsv
@@ -488,7 +490,7 @@ void yield(void)
     yieldSvcCall(); // svc #0
 }
 
-// Done: modify this function to support 1ms system timer
+// DONE: modify this function to support 1ms system timer
 // execution yielded back to scheduler until time elapses using pendsv
 void sleep(uint32_t tick)
 {
@@ -643,6 +645,10 @@ void svCallIsr(void)
 
     // Pkill variable to help see if a pid was found before killing it
     uint32_t pidFound;
+
+    // Set Priority Variables
+    uint32_t pid;
+    uint8_t prio;
 
     // Case statement to distinguish which service call was requested
     switch (svcNum)
@@ -978,6 +984,20 @@ void svCallIsr(void)
                         free_to_local(pidOrSize);
                         break;
                 }
+                break;
+            case 10: // Set priority
+                pid = currStack[0];
+                prio = currStack[1];
+
+                for(i = 0; i < MAX_TASKS; i++)
+                {
+                    if((uint32_t)tcb[i].pid == pid)
+                    {
+                        tcb[i].currentPriority = prio;
+                        break;
+                    }
+                }
+                break;
     }
 
 }

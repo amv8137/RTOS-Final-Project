@@ -326,8 +326,10 @@ static void handleSched(USER_DATA *data)
 
 static void handleBackground(char *name)
 {
+    // Use service call to send by name
     uint32_t rezzed = taskmanSvcCall(BACKGROUND, 0, name);
 
+    // Check if task was restarted, wrong name, non killed or non existing tasks will return a 0
     if(rezzed)
     {
         putsUart0(name);
@@ -423,14 +425,11 @@ void shell(void)
 
         bool valid = false;
 
-        // Check background flag for '&' pathway from proc name
-        if(background)
+        // Check background flag for '&' pathway from proc name, and make sure that the user entered more than just '&'
+        if(background && data.fieldCount >= 1)
         {
-            if (data.fieldCount >= 1)
-            {
-                handleBackground(getFieldString(&data,0));
-                valid = true;
-            }
+            handleBackground(getFieldString(&data,0));
+            valid = true;
         }
         else
         {
