@@ -1,3 +1,4 @@
+// Student: Angel Vidal
 // Clock Library
 // Jason Losh
 

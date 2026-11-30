@@ -1,3 +1,4 @@
+// Student: Angel Vidal
 // Memory manager functions
 // J Losh
 

@@ -64,7 +64,7 @@ mpuBarrier:
 	ISB
 	BX	LR
 
-; void loadReg(uint32_t address), set address for R0, set the tmpl bit and branch to R0, which will set the PC to fn add
+; void loadTask(uint32_t address), set address for R0, set the tmpl bit and branch to R0, which will set the PC to fn add
 loadTask:
 	MRS R1, CONTROL
 	ORR R1, R1, #1
@@ -153,7 +153,7 @@ swPush:
 	; void swPop(void *), pop R11-R4 from top of stack restoring the PSP
 swPop:
 	LDR R11, [R0] ; Pop the register
-	ADD R0, R0, #4 ; We popped, move up
+	ADD R0, R0, #4 ; We popped, move up, repeat until all registers have been popped (restored)
 	LDR R10, [R0]
 	ADD R0, R0, #4
 	LDR R9, [R0]

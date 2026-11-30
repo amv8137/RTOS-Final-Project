@@ -1,3 +1,4 @@
+// Student: Angel Vidal
 // Kernel functions
 // J Losh
 

@@ -1,3 +1,4 @@
+// Student: Angel Vidal
 // Shell functions
 // J Losh
 
@@ -253,7 +254,7 @@ static void handleKill(USER_DATA *data)
 static void handlePkill(USER_DATA *data)
 {
     char *name = getFieldString(data,1);
-    uint32_t taskKilled = taskmanSvcCall(PKILL, 0, name); // Store pid from svc call return
+    uint32_t taskKilled = taskmanSvcCall(PKILL, 0, name); // Store if tasked was killed from svc call return
 
     if(!stringComp(name, "idle"))
     {
@@ -324,23 +325,6 @@ static void handleSched(USER_DATA *data)
     }
 }
 
-static void handleBackground(char *name)
-{
-    // Use service call to send by name
-    uint32_t rezzed = taskmanSvcCall(BACKGROUND, 0, name);
-
-    // Check if task was restarted, wrong name, non killed or non existing tasks will return a 0
-    if(rezzed)
-    {
-        putsUart0(name);
-        putsUart0(" running in background\r\n");
-    }
-    else
-    {
-        putsUart0(name);
-        putsUart0(" could not be restarted\r\n");
-    }
-}
 static void handlePidof(USER_DATA *data)
 {
     char pidVal[11]; // Store pid as a string to print
@@ -357,6 +341,39 @@ static void handlePidof(USER_DATA *data)
     else
     {
         putsUart0("Task Name not found\r\n");
+    }
+}
+
+// Helper function to print out valid commands
+static void handleHelp(USER_DATA *data)
+{
+    putsUart0("List of commands:\r\n");
+    putsUart0("ps                       - task data\r\n");
+    putsUart0("ipcs                     - semaphore and mutex usage\r\n");
+    putsUart0("kill <PID>               - kill task by pid\r\n");
+    putsUart0("pkill <Process_Name>     - kill task by name\r\n");
+    putsUart0("reboot                   - restart the processor\r\n");
+    putsUart0("pidof <Process_Name>     - return PID of a task\r\n");
+    putsUart0("<Process_Name> &         - start task running in the background if not already running\r\n");
+    putsUart0("preempt ON|OFF           - turns preemption on or off, default: preemption on\r\n");
+    putsUart0("sched PRIO|RR            - selects priority or round-robin scheduling, default: priority scheduling\r\n");
+}
+
+static void handleBackground(char *name)
+{
+    // Use service call to send by name
+    uint32_t rezzed = taskmanSvcCall(BACKGROUND, 0, name);
+
+    // Check if task was restarted, wrong name, non killed or non existing tasks will return a 0
+    if(rezzed)
+    {
+        putsUart0(name);
+        putsUart0(" running in background\r\n");
+    }
+    else
+    {
+        putsUart0(name);
+        putsUart0(" could not be restarted\r\n");
     }
 }
 
@@ -386,6 +403,7 @@ static const COMMAND commandTable[] =
      {"preempt", 1, handlePreempt},
      {"sched", 1, handleSched},
      {"pidof", 1, handlePidof},
+     {"help", 0, handleHelp},
      // add commands here
 
 };

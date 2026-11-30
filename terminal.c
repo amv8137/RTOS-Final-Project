@@ -2,7 +2,7 @@
  * terminal.c
  *
  *  Created on: Aug 28, 2026
- *      Author: amv54
+ *      Author: Angel Vidal
  */
 
 #include "terminal.h"

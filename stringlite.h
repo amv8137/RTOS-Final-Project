@@ -2,7 +2,7 @@
  * stringlite.h
  *
  *  Created on: Aug 30, 2026
- *      Author: amv54
+ *      Author: Angel Vidal
  */
 
 #ifndef STRINGLITE_H_

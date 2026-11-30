@@ -1,3 +1,4 @@
+// Student: Angel Vidal
 // Wait functions
 // Jason Losh
 

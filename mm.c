@@ -1,3 +1,4 @@
+// Student: Angel Vidal
 // Memory manager functions
 // J Losh
 
@@ -53,7 +54,7 @@ void * malloc_from_heap(uint32_t size_in_bytes)
     return memSvcCall(MALLOC, size_in_bytes);
 }
 
-// REQUIRED: add your free code here and update the SRD bits for the current thread
+// DONE: add your free code here and update the SRD bits for the current thread (this will not be used, free_to_local is used instead)
 void free_to_heap(void *address_from_malloc)
 {
     uint32_t freeAddress = (uint32_t)address_from_malloc;

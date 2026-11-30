@@ -2,7 +2,7 @@
  * stringlite.c
  *
  *  Created on: Aug 30, 2026
- *      Author: amv54
+ *      Author: Angel Vidal
  */
 
 #include "stringlite.h"

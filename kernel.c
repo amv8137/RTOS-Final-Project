@@ -1,3 +1,4 @@
+// Student: Angel Vidal
 // Kernel functions
 // J Losh
 
@@ -26,9 +27,6 @@
 //-----------------------------------------------------------------------------
 // RTOS Defines and Kernel Variables
 //-----------------------------------------------------------------------------
-
-// Block size
-#define BLOCK_SIZE 1024
 
 // Cycles for Systick 1ms requirement
 #define CYCLES 40000
@@ -75,7 +73,7 @@ uint32_t bufferB[MAX_TASKS] = {0};
 uint32_t startTime = 0;
 uint32_t timeElapsed = 0;
 uint32_t millisecond = 0;
-bool currBuff = 0; // 0 == bufferA, 1 == bufferB
+bool currBuff = 0; // 0 == write to bufferA read from bufferB, 1 == write to bufferB, read from bufferA
 
 // tcb
 #define NUM_PRIORITIES   8
@@ -121,6 +119,9 @@ uint32_t calcCpu(uint8_t index)
 {
     uint32_t ratio = 0;
 
+    // Use the current buffer to determine task usage, 10,000/40,000,000 reduces to 1/4000
+    // if currBuff == 1, B is being written to, read from A
+    // else currBuff == 0, A is being written to, read from B
     if(currBuff)
     {
         ratio = bufferA[index] / 4000;
@@ -134,13 +135,12 @@ uint32_t calcCpu(uint8_t index)
 
 // Kill and Pid functions, I seperated these so that when pkill is called it can use these functions as well
 // without doing additional service calls
-
 uint32_t killTask(uint32_t pid)
 {
     uint8_t i;
     uint8_t j;
     uint8_t m;
-    uint32_t killed = 0;
+    uint32_t killed = 0; // If the user enters the pid of idle, or a bad pid, we can print that to terminal
 
     for(i = 0; i < MAX_TASKS; i++)
     {
@@ -189,12 +189,12 @@ uint32_t killTask(uint32_t pid)
                         break;
                     }
                 }
-
             }
 
             tcb[i].state = STATE_KILLED; // Change State
             free_to_local((uint32_t)tcb[i].pid); // Free up allocated memory
-            killed = 1; // I added this boolean so that if the user enters the pid of idle, or a bad pid, we can print that out
+            tcb[i].srd = createNoSramAccessMask(); // Set SRD bits to no access
+            killed = 1; // Kill was successful
         }
     }
     return killed;
@@ -210,7 +210,7 @@ uint32_t getPid(uint32_t name)
         // Make sure we skip invalid tasks, and compare names
         if(!(tcb[i].state == STATE_INVALID) && stringComp( tcb[i].name,(char *)name))
         {
-            pid = (uint32_t)tcb[i].pid; // Found it, set it to R0 to return value
+            pid = (uint32_t)tcb[i].pid; // Found it, return value
             break;
         }
     }
@@ -237,7 +237,7 @@ uint32_t rezTask(uint32_t pid)
                tcb[i].currentPriority = tcb[i].priority;
 
                // Calculate top of stack by adding rounded blocks in bytes to stackBase then cast to a pointer
-               // for pointer math
+               // we need the top of the stack so that we can right from the top down
                uint32_t *topOfStack = (uint32_t *)((uint32_t)bottomOfStack + (((tcb[i].stackSize + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE));
 
                // Preload the 16 registers, order matters xPSR, PC, LR, R12, R3-0, R11-4
@@ -255,6 +255,8 @@ uint32_t rezTask(uint32_t pid)
                }
                tcb[i].sp = (void *) topOfStack; // Save current sp after preload
 
+               tcb[i].srd = createNoSramAccessMask(); // Set SRD bits to no access, clearing old SRD bits
+
                // Set SRD bits based on Allocated space
                addSramAccessWindow(&tcb[i].srd, bottomOfStack, tcb[i].stackSize);
 
@@ -266,11 +268,12 @@ uint32_t rezTask(uint32_t pid)
     return rezSuccessful;
 }
 
-// I need this to pass the pid that caused a fault to the fault handler
+// I need this to pass the pid that caused a fault to the fault handler so offending task is marked to be killed
 uint32_t currentPid(void)
 {
     return (uint32_t)tcb[taskCurrent].pid;
 }
+
 //-----------------------------------------------------------------------------
 // Subroutines
 //-----------------------------------------------------------------------------
@@ -282,7 +285,6 @@ bool initMutex(uint8_t mutex)
     {
         mutexes[mutex].lock = false;
         mutexes[mutex].lockedBy = 0;
-        mutexes[mutex].queueSize = 0; // Added to make sure we start off at 0
     }
     return ok;
 }
@@ -290,11 +292,8 @@ bool initMutex(uint8_t mutex)
 bool initSemaphore(uint8_t semaphore, uint8_t count)
 {
     bool ok = (semaphore < MAX_SEMAPHORES);
-    // if check was missing
-    if(ok)
     {
         semaphores[semaphore].count = count;
-        semaphores[semaphore].queueSize = 0;
     }
     return ok;
 }
@@ -378,10 +377,10 @@ void startRtos(void)
 {
     initFaultHandlers(); // Enable faults
     taskCurrent = rtosScheduler(); // Pick next task
-    startTime = getTime();
+    startTime = getTime(); // Start initial time
     applySramAccessMask(tcb[taskCurrent].srd); // Apply srd bits for current task before we go into unprivileged
     setPsp((uint32_t)tcb[taskCurrent].sp); // Set psp based on current tasks stack pointer
-    setAsp();
+    setAsp(); // Use psp in thread mode
     loadTask((uint32_t)tcb[taskCurrent].pid); // Load function address into R0 and branch to it
 }
 
@@ -434,7 +433,7 @@ bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackByt
                 tcb[i].currentPriority = priority;
 
                 // Calculate top of stack by adding rounded blocks in bytes to stackBase then cast to a pointer
-                // for pointer math
+                // we need the top of the stack so that we can right from the top down
                 uint32_t *topOfStack = (uint32_t *)((uint32_t)bottomOfStack + (((stackBytes + BLOCK_SIZE - 1) / BLOCK_SIZE) * BLOCK_SIZE));
 
                 // Preload the 16 registers, order matters xPSR, PC, LR, R12, R3-0, R11-4
@@ -467,7 +466,7 @@ bool createThread(_fn fn, const char name[], uint8_t priority, uint32_t stackByt
 
 // DONE: modify this function to kill a thread
 // DONE: free memory, remove any pending semaphore waiting,
-//           unlock any mutexes, mark state as killed
+//           unlock any mutexes(<-IGNORE PER PROFESSOR), mark state as killed
 void killThread(_fn fn)
 {
     // Svc call to kill thread
@@ -510,7 +509,7 @@ void wait(int8_t semaphore)
 // DONE: modify this function to signal a semaphore is available using pendsv
 void post(int8_t semaphore)
 {
-    postSvcCall(semaphore);
+    postSvcCall(semaphore); // svc #5
 }
 
 // DONE: modify this function to lock a mutex using pendsv
@@ -609,7 +608,7 @@ void pendSvIsr(void)
     }
 
     // Hardware will store exception frame, we need to push R4-R11, and store psp into the tcb
-    // the address will be decremented by 32 bytes(8 registers x 4 bytes) from the assembly function
+    // the address will be decremented by 32 bytes(8 registers x 4 bytes) in the assembly function
     tcb[taskCurrent].sp = swPush();
 
     // Call the Scheduler
@@ -629,7 +628,7 @@ void pendSvIsr(void)
 // DONE: in preemptive code, add code to handle synchronization primitives (mutex/semaphores)
 void svCallIsr(void)
 {
-    // Get PSP (treat as pointer)
+    // Get PSP (cast as pointer)
     uint32_t *currStack = (uint32_t *)getPsp();
 
     // We need to grab the SVC #, we can find it by first locating the PC, the 6th index of currStack
@@ -737,7 +736,7 @@ void svCallIsr(void)
 
             if(semaphores[currSema].count > 0)
             {
-                semaphores[currSema].count--; // Take a space
+                semaphores[currSema].count--; // consume a resource
             }
             else
             {
@@ -757,13 +756,15 @@ void svCallIsr(void)
             // Store semaphore
             currSema = currStack[0];
 
+            semaphores[currSema].count++; // Produce a resource
+
             // Is there anyone waiting in queue?
             if(semaphores[currSema].queueSize > 0)
             {
-                // Set the state of the next task in Queue to ready
-                tcb[semaphores[currSema].processQueue[0]].state = STATE_READY;
+               // Set the state of the next task in Queue to ready
+               tcb[semaphores[currSema].processQueue[0]].state = STATE_READY;
 
-                semaphores[currSema].queueSize--; // Decrement queueSize to reflect correct queue index
+               semaphores[currSema].queueSize--; // Decrement queueSize to reflect correct queue index
 
                // Shift process queue down 1 (age the list)
                for(i = 0; i < semaphores[currSema].queueSize; i++)
@@ -771,12 +772,10 @@ void svCallIsr(void)
                    semaphores[currSema].processQueue[i] = semaphores[currSema].processQueue[i + 1];
                }
 
+               semaphores[currSema].count--; // Consume a resource
+
                // PendSV pending, exception for context switching
                NVIC_INT_CTRL_R = NVIC_INT_CTRL_PEND_SV; // pg. 160 bit 28
-            }
-            else
-            {
-                semaphores[currSema].count++; // Produce an a sempaphore signal
             }
             break;
         case 6: // System control/config
@@ -789,7 +788,7 @@ void svCallIsr(void)
                     NVIC_APINT_R = NVIC_APINT_VECTKEY | NVIC_APINT_SYSRESETREQ; // System reset request
                     break;
                 case SCHED:
-                    // Check if user requested round robin, adjust accordingly
+                    // Check if user requested round robin or priority, adjust accordingly
                     if(currStack[1])
                     {
                         priorityScheduler = true;
@@ -851,19 +850,20 @@ void svCallIsr(void)
                     }
                     break;
                 case BACKGROUND:
-                    // A restart was requested from a pid value being sent
+                    // A task restart was requested from a pid value being sent (pb pathway)
                     if(currStack[1])
                     {
-                        currStack[0] = rezTask(currStack[1]);
+                        rezTask(currStack[1]);
                     }
-                    else // A run in background was requested from shell
+                    else // A run in background was requested from shell, this uses a passed name
                     {
+                        // Find the pid value
                         pidFound = getPid(currStack[2]);
 
                         // Returns back 0 if pid was not found
                         currStack[0] = pidFound;
 
-                        // Check if pid is good and returns if task was restarted properly
+                        // Check if pid is good and returns a non-zero if task was restarted properly
                         if(pidFound)
                         {
                             currStack[0] = rezTask(pidFound);
@@ -882,10 +882,13 @@ void svCallIsr(void)
                         // Set pointer to struct address passed in
                         psStruct = (void *)currStack[1];
                         j = 0;
+
+                        // Loop through tcb ignoring invalid states
                         for(i = 0; i < MAX_TASKS; i++)
                         {
                             if(tcb[i].state != STATE_INVALID)
                             {
+                                // Record Details of task
                                 psStruct[j].state = tcb[i].state;
                                 psStruct[j].pid = (uint32_t)tcb[i].pid;
                                 psStruct[j].currentPriority = tcb[i].currentPriority;
@@ -910,11 +913,13 @@ void svCallIsr(void)
                                     psStruct[j].blockedResource = tcb[i].semaphore;
                                 }
                                 psStruct[j].cpuTime = calcCpu(i); // Pass current index value from the tcb, so that it aligns with the buffer
+
+                                // Keep track of how many tasks are in the array, this prevents gaps when recording tasks
                                 j++;
                             }
                         }
 
-                        // Return number of tasks recorded
+                        // Return number of tasks recorded for bookkeeping
                         currStack[0]= j;
 
                         break;
@@ -926,7 +931,7 @@ void svCallIsr(void)
                         // Fill in MUTEX info
                         for(i = 0; i < MAX_MUTEXES; i++)
                         {
-                            mutexStruct[i].mutex = i; // I'll use this to print correct mutex name
+                            mutexStruct[i].mutex = i; // I'll use the index value to print the correct mutex name
                             mutexStruct[i].lockedStatus = mutexes[i].lock;
 
                             if(mutexStruct[i].lockedStatus)
@@ -1006,6 +1011,7 @@ void svCallIsr(void)
                         break;
                     case FREE:
                         free_to_local(pidOrSize);
+
                         break;
                 }
                 break;
@@ -1025,4 +1031,3 @@ void svCallIsr(void)
     }
 
 }
-
