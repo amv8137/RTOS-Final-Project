@@ -19,7 +19,7 @@ microcontroller.
 - Code Composer Studio (CCS)
 - C and ARM Assembly
 - Custom break-out board utilizing 7 push-buttons and 4 different colored LEDs
-![Custom RTOS breakout board](image0.jpg)
+<img src="image0.jpg" alt="Custom RTOS breakout board" width="500">
 
 ## Features
 
