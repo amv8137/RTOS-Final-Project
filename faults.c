@@ -100,7 +100,7 @@ void mpuFaultIsr(void)
     dumpStack();
 
     // Print indicator
-    putsUart0(">");
+    putsUart0("> ");
 
     killTask(pid);
 

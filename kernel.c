@@ -325,29 +325,37 @@ uint8_t rtosScheduler(void)
     // Check if we are set for priority scheduling
     if(priorityScheduler)
     {
-        // Array to keep track of last task ran on each prio level, initialize at 0xFF for wrap around
-        static uint8_t prioTask[NUM_PRIORITIES] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
-        uint8_t i; // Acts like the priority
-        uint8_t j; // Acts like the current task we are checking
+        uint8_t i;
+        uint8_t j;
+        uint8_t highestPrio = 8; // Keep track of highest priority
+        static uint8_t prioTask[NUM_PRIORITIES] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF}; // Array to keep track of tasks for round robin within the level
 
-        // Check Priority
-        for(i = 0; i < NUM_PRIORITIES; i++)
+        // Find the highest priority
+        for(i = 0; i < MAX_TASKS; i++)
         {
-            for(j = 0; j < MAX_TASKS; j++)
+            // If the state is ready, and a higher priority set the new high priority
+            if(tcb[i].state == STATE_READY && tcb[i].currentPriority < highestPrio)
             {
-                prioTask[i]++;
+                highestPrio = tcb[i].currentPriority;
+            }
+        }
 
-                // Keep prioTask in range
-                if(prioTask[i] >= MAX_TASKS)
-                {
-                    prioTask[i] = 0;
-                }
+        // Round robin on this level
+        for(j = 0; j < MAX_TASKS; j++)
+        {
+            // Keep track of which task we are on
+            prioTask[highestPrio]++;
 
-                // Check if the priority is what we are looking for and if the task is ready
-                if(tcb[prioTask[i]].currentPriority == i && tcb[prioTask[i]].state == STATE_READY)
-                {
-                    return prioTask[i];
-                }
+            // Keep prioTask in range
+            if(prioTask[highestPrio] >= MAX_TASKS)
+            {
+               prioTask[highestPrio] = 0;
+            }
+
+            // Find the next ready task and return it
+            if(tcb[prioTask[highestPrio]].state == STATE_READY && tcb[prioTask[highestPrio]].currentPriority == highestPrio)
+            {
+                return prioTask[highestPrio];
             }
         }
     }
